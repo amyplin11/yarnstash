@@ -9,6 +9,7 @@ import { Badge } from '@/app/components/ui/Badge'
 import { Button } from '@/app/components/ui/Button'
 import { StitchCounters } from '@/app/components/patterns/StitchCounters'
 import { PatternCover } from '@/app/components/patterns/PatternCover'
+import { PatternImages } from '@/app/components/patterns/PatternImages'
 import { PartNote, NoteIcon } from '@/app/components/patterns/PartNote'
 import type { UsedHints } from '@/app/components/patterns/UsedNote'
 import { AllNotesView } from '@/app/components/patterns/AllNotesView'
@@ -1121,6 +1122,9 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
                 ) : null}
               </Card>
             )}
+
+            {/* Photos, charts, and schematics from the PDF */}
+            <PatternImages patternId={id} className="mb-8" />
 
             {/* Info cards row */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-8">

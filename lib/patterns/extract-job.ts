@@ -7,6 +7,8 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { ExtractedPatternData } from '@/lib/types/pattern'
 import { buildExtractionPrompt } from './extraction-prompt'
 import { saveCoverImage } from './cover-image'
+import { storePatternImages } from './pattern-images'
+import { extractPdfImages } from './pdf-images'
 
 // claude-sonnet-4-20250514 was retired and now returns 404, which broke
 // extraction outright. Sonnet 5 is the documented successor for that tier.
@@ -95,6 +97,14 @@ export async function runExtractionJob(jobId: string): Promise<void> {
     // size S and once for M) are recognised as one pattern and share notes.
     const pdfSha256 = createHash('sha256').update(pdfBytes).digest('hex')
 
+    // Runs alongside the Claude call, which dominates the job's wall-clock.
+    // Images are a nice-to-have: failing here must not fail the pattern, and
+    // leaving no manifest means the images route retries on first view.
+    const imagesPromise = extractPdfImages(new Uint8Array(buffer)).catch((error) => {
+      console.error(`[job ${jobId}] image extraction failed:`, error)
+      return null
+    })
+
     const extractedData = await extractPatternFromPDF(
       base64PDF,
       job.selected_size,
@@ -131,6 +141,15 @@ export async function runExtractionJob(jobId: string): Promise<void> {
     } catch (error) {
       console.error(`[job ${jobId}] gauge swatch section skipped:`, error)
       warnings.push('The gauge swatch section could not be added.')
+    }
+
+    const images = await imagesPromise
+    if (images) {
+      try {
+        await storePatternImages(supabase, job.user_id, patternId, images)
+      } catch (error) {
+        console.error(`[job ${jobId}] storing images failed:`, error)
+      }
     }
 
     await updateJob(supabase, jobId, {
