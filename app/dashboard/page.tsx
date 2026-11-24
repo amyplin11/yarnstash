@@ -2,7 +2,10 @@
 
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
-import { ActiveProjectCard } from '@/app/components/patterns/ActiveProjectCard'
+import {
+  ActiveProjectCard,
+  ActiveProjectCardSkeleton,
+} from '@/app/components/patterns/ActiveProjectCard'
 import { TodayStamp } from '@/app/components/ui/TodayStamp'
 import { useAuth } from '@/lib/auth/AuthContext'
 import { activeProjects } from '@/lib/patterns/progress'
@@ -195,9 +198,11 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Current projects */}
-      {currentProjects.length > 0 && (
-        <section className="mt-12">
+      {/* Current projects. Held open with placeholder cards while patterns
+          load, so the section doesn't pop in above the stats once they arrive.
+          It still collapses if the answer turns out to be "none". */}
+      {(patternsLoading || currentProjects.length > 0) && (
+        <section className="mt-12" aria-busy={patternsLoading}>
           <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
             <div>
               <p className="mb-3 flex items-center gap-4 text-terracotta">
@@ -216,9 +221,19 @@ export default function Home() {
           </div>
 
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {currentProjects.map((pattern) => (
-              <ActiveProjectCard key={pattern.id} pattern={pattern} />
-            ))}
+            {patternsLoading ? (
+              <>
+                <span className="sr-only">Loading current projects</span>
+                {/* One row's worth at every breakpoint: 1, then 2, then 3. */}
+                <ActiveProjectCardSkeleton />
+                <ActiveProjectCardSkeleton className="hidden sm:block" />
+                <ActiveProjectCardSkeleton className="hidden lg:block" />
+              </>
+            ) : (
+              currentProjects.map((pattern) => (
+                <ActiveProjectCard key={pattern.id} pattern={pattern} />
+              ))
+            )}
           </div>
         </section>
       )}

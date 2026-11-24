@@ -62,3 +62,44 @@ export function ActiveProjectCard({ pattern }: { pattern: Pattern }) {
     </Link>
   )
 }
+
+/**
+ * Loading placeholder with the same box model as `ActiveProjectCard` (padding,
+ * line heights, the divider above the footer), so swapping in the real card
+ * barely moves anything. Bars are sized to the real card's text: three 2rem
+ * lines for the text-2xl title, 1.25rem for each text-sm line.
+ */
+export function ActiveProjectCardSkeleton({ className = '' }: { className?: string }) {
+  const bar = 'rounded-full bg-ink/10'
+
+  return (
+    <div aria-hidden="true" className={className}>
+      <Card className="h-full animate-pulse border-transparent bg-parchment-deep p-6 hover:shadow-none">
+        <div className="flex items-start justify-between gap-3">
+          {/* Three title lines (96px). Beside the status pill the title has
+              ~185px, so even short names wrap ("Cloud Sweater" takes two,
+              "Hannah Sweater V-Neck" three), and the grid row takes the
+              tallest card's height. */}
+          <div className="flex-1 space-y-1.5">
+            <div className={`h-7 w-full ${bar}`} />
+            <div className={`h-7 w-full ${bar}`} />
+            <div className={`h-7 w-2/5 ${bar}`} />
+          </div>
+          <div className={`h-6 w-24 shrink-0 ${bar}`} />
+        </div>
+
+        <div className={`mt-2 h-5 w-2/5 ${bar}`} />
+
+        <div className="mt-6 space-y-1">
+          <div className={`h-5 w-20 ${bar}`} />
+          <div className={`h-5 w-16 ${bar}`} />
+        </div>
+
+        <div className="mt-6 flex items-center justify-between border-t border-ink/10 pt-4">
+          <div className={`h-5 w-32 ${bar}`} />
+          <div className={`h-5 w-16 ${bar}`} />
+        </div>
+      </Card>
+    </div>
+  )
+}
