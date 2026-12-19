@@ -22,7 +22,8 @@
     "import:yarns:resume": "tsx scripts/import-yarns.ts --resume",
     "storage:prune": "tsx scripts/prune-orphaned-pdfs.ts",
     "covers:backfill": "tsx scripts/backfill-cover-images.ts",
-    "reminders:backfill": "tsx scripts/backfill-reminders.ts"
+    "reminders:backfill": "tsx scripts/backfill-reminders.ts",
+    "swatch:backfill": "tsx scripts/backfill-gauge-swatch.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.78.0",

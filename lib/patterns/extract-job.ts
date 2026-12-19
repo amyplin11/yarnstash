@@ -1,6 +1,7 @@
 import { createHash } from 'crypto'
 import Anthropic from '@anthropic-ai/sdk'
 import { parseReminders } from './reminders'
+import { addGaugeSwatchSection } from './gauge-swatch'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { ExtractedPatternData } from '@/lib/types/pattern'
@@ -111,6 +112,26 @@ export async function runExtractionJob(jobId: string): Promise<void> {
     )
 
     await attachCoverImage(supabase, jobId, patternId, job.user_id, pdfBytes, pdfSha256)
+
+    // A "Gauge swatch" section ahead of the pattern's own, written from its
+    // gauge. Not fatal: the pattern is usable without it.
+    try {
+      const gauge = extractedData.details?.gauge
+      await addGaugeSwatchSection(
+        supabase,
+        patternId,
+        {
+          gauge_stitches: gauge?.stitches,
+          gauge_rows: gauge?.rows,
+          gauge_needle_size: gauge?.needle_size,
+          gauge_notes: gauge?.notes,
+        },
+        (extractedData.sections ?? []).map((sec) => sec.section_name ?? '')
+      )
+    } catch (error) {
+      console.error(`[job ${jobId}] gauge swatch section skipped:`, error)
+      warnings.push('The gauge swatch section could not be added.')
+    }
 
     await updateJob(supabase, jobId, {
       status: 'succeeded',
