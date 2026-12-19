@@ -15,10 +15,23 @@ export const supabase: SupabaseClient = new Proxy({} as SupabaseClient, {
           storage: {
             getItem: (key: string) => {
               if (typeof window === 'undefined') return null
-              return document.cookie
+              const raw = document.cookie
                 .split('; ')
                 .find((row) => row.startsWith(`${key}=`))
-                ?.split('=')[1] || null
+                ?.split('=')[1]
+              if (!raw) return null
+              // The server client writes this cookie through Next's
+              // cookies().set(), which URL-encodes the value. Read raw, that
+              // is `%7B%22access_token…`, which auth-js can't parse, so the
+              // session is dropped and the user is signed out. A raw session
+              // never starts with '%' (it's JSON or `base64-…`), so decoding
+              // only those is safe.
+              if (!raw.startsWith('%')) return raw
+              try {
+                return decodeURIComponent(raw)
+              } catch {
+                return null
+              }
             },
             setItem: (key: string, value: string) => {
               if (typeof window === 'undefined') return
