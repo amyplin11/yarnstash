@@ -1,5 +1,6 @@
 import { createHash } from 'crypto'
 import Anthropic from '@anthropic-ai/sdk'
+import { parseReminders } from './reminders'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { ExtractedPatternData } from '@/lib/types/pattern'
@@ -327,6 +328,7 @@ async function persistPattern(
       raw_extraction: extractedData,
       construction_method: extractedData.construction_method,
       stitch_techniques: extractedData.stitch_techniques,
+      reminders: parseReminders(extractedData.reminders),
     })
     if (error) warnings.push(`Pattern details failed to save: ${error.message}`)
   }

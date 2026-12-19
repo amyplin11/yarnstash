@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, useState } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import type { NoteTarget } from '@/lib/patterns/note-parts'
 import { MAX_NOTE_LENGTH } from '@/lib/patterns/note-parts'
 import {
@@ -35,6 +35,14 @@ interface UsedNoteProps {
   hints?: UsedHints
   showOthers?: boolean
   className?: string
+  /** Open straight into the form, e.g. when a shared "add" button chose this part. */
+  startOpen?: boolean
+  /** Called once the form closes: saved, cancelled or removed. */
+  onDone?: () => void
+  /** Extra content at the top of the form, e.g. a picker for which part this is. */
+  formHeader?: ReactNode
+  /** With no note yet, render no add button; something else offers the add. */
+  hideAdd?: boolean
 }
 
 const COPY: Record<NoteUsedKind, { add: string; title: string }> = {
@@ -85,10 +93,21 @@ export function UsedNote({
   hints = {},
   showOthers = true,
   className = '',
+  startOpen = false,
+  onDone,
+  formHeader,
+  hideAdd = false,
 }: UsedNoteProps) {
   const mine = notes.mine(partKey)
   const others = showOthers ? notes.others(partKey) : []
-  const [draft, setDraft] = useState<Draft | null>(null)
+  const [draft, setDraftState] = useState<Draft | null>(() =>
+    startOpen ? draftFrom(mine?.used, mine?.note_text ?? '') : null
+  )
+  // Closing the form (setting null) tells the owner, if it asked to know.
+  const setDraft: typeof setDraftState = (next) => {
+    setDraftState(next)
+    if (next === null) onDone?.()
+  }
   const listId = useId()
 
   if (notes.loading) return null
@@ -119,6 +138,9 @@ export function UsedNote({
   const input =
     'w-full rounded-lg border border-foreground/15 bg-background px-3 py-2 text-sm text-foreground placeholder:text-foreground/35 focus:outline-none focus:ring-2 focus:ring-terracotta/40 focus:border-terracotta/50'
   const label = 'block text-xs font-medium text-foreground/60 mb-1'
+  // Needle rows sit two-up in the narrow notes panel; a touch less padding
+  // keeps a size like "3 mm [US2½]" readable there.
+  const compactInput = input.replace('px-3', 'px-2')
 
   return (
     <div className={`text-sm ${className}`}>
@@ -137,6 +159,8 @@ export function UsedNote({
             <p className="text-xs font-semibold uppercase tracking-wide text-terracotta">{copy.title}</p>
             {sizeLabel && <span className="text-xs text-foreground/50">{sizeLabel}</span>}
           </div>
+
+          {formHeader}
 
           {kind === 'gauge' && (
             <>
@@ -184,13 +208,13 @@ export function UsedNote({
 
           {kind === 'needles' && (
             <div className="space-y-2">
-              <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto] gap-2 text-xs font-medium text-foreground/60">
+              <div className="grid grid-cols-[minmax(0,3fr)_minmax(0,2fr)_auto] gap-1.5 text-xs font-medium text-foreground/60">
                 <span>Size</span>
                 <span>Used for</span>
-                <span className="w-7" />
+                <span className="w-6" />
               </div>
               {draft.needles.map((n, i) => (
-                <div key={i} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto] gap-2 items-center">
+                <div key={i} className="grid grid-cols-[minmax(0,3fr)_minmax(0,2fr)_auto] gap-1.5 items-center">
                   <input
                     aria-label={`Needle ${i + 1} size`}
                     autoFocus={i === 0}
@@ -201,7 +225,7 @@ export function UsedNote({
                       update({ needles: draft.needles.map((x, j) => (j === i ? { ...x, size: e.target.value } : x)) })
                     }
                     placeholder={hints.needleSizes?.[i] ?? 'e.g. 4 mm'}
-                    className={input}
+                    className={compactInput}
                   />
                   <input
                     aria-label={`Needle ${i + 1} used for`}
@@ -211,7 +235,7 @@ export function UsedNote({
                       update({ needles: draft.needles.map((x, j) => (j === i ? { ...x, usedFor: e.target.value } : x)) })
                     }
                     placeholder={i === 0 ? 'e.g. body' : 'e.g. hem and cuffs'}
-                    className={input}
+                    className={compactInput}
                   />
                   <button
                     type="button"
@@ -223,7 +247,7 @@ export function UsedNote({
                             : [{ size: '', usedFor: '' }],
                       })
                     }
-                    className="w-7 h-7 inline-flex items-center justify-center rounded-md text-foreground/40 hover:text-foreground hover:bg-foreground/5"
+                    className="w-6 h-7 inline-flex items-center justify-center rounded-md text-foreground/40 hover:text-foreground hover:bg-foreground/5"
                     aria-label={`Remove needle ${i + 1}`}
                   >
                     ×
@@ -341,7 +365,7 @@ export function UsedNote({
           text={mine.note_text}
           onEdit={() => setDraft(draftFrom(mine.used, mine.note_text))}
         />
-      ) : (
+      ) : hideAdd ? null : (
         <button
           type="button"
           onClick={() => setDraft(draftFrom(null, ''))}

@@ -37,7 +37,7 @@ export async function GET(
           `id, pattern_id, sizes, finished_measurements,
            gauge_stitches, gauge_rows, gauge_needle_size, gauge_notes,
            needles, notions, abbreviations, created_at,
-           construction_method, stitch_techniques`
+           construction_method, stitch_techniques, reminders`
         )
         .eq('pattern_id', id)
         .single(),

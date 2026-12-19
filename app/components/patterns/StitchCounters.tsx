@@ -246,7 +246,7 @@ export function StitchCounters({
     // The table ships as a migration; until it is applied, say so plainly
     // rather than showing a broken counter.
     return (
-      <Card className={`p-5 ${variant === 'full' ? 'mb-8' : ''} ${className}`}>
+      <Card className={`p-5 ${className}`}>
         <h2 className="text-lg font-semibold text-foreground mb-1">Stitch Counters</h2>
         <p className="text-sm text-foreground/60">
           Counters need one database migration:{' '}
@@ -317,18 +317,17 @@ export function StitchCounters({
 
   // ─── Full card, shown on the pattern overview ───
   return (
-    <Card className={`p-6 mb-8 ${className}`}>
-      <div className="flex items-center justify-between gap-4 mb-4">
-        <div>
-          <h2 className="text-lg font-semibold text-foreground">Stitch Counters</h2>
-          <p className="text-sm text-foreground/50">
-            Track rows, repeats, or anything else you need to count.
-          </p>
-        </div>
+    // @container: the counter grid sizes to this card, not the window, so it
+    // reads the same in the overview's narrow side panel as anywhere wider.
+    <Card className={`@container p-5 ${className}`}>
+      <div className="flex items-start justify-between gap-3 mb-1">
+        <h3 className="text-sm font-semibold text-foreground/60 uppercase tracking-wide">
+          Stitch counters
+        </h3>
         <button
           onClick={addCounter}
           disabled={adding}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-terracotta hover:bg-terracotta-soft rounded-lg transition-colors disabled:opacity-50 flex-shrink-0"
+          className="-mt-1 -mr-2 inline-flex items-center gap-1.5 px-2 py-1 text-sm font-medium text-terracotta hover:bg-terracotta-soft rounded-lg transition-colors disabled:opacity-50 flex-shrink-0"
         >
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
@@ -336,6 +335,9 @@ export function StitchCounters({
           {adding ? 'Adding...' : 'Add counter'}
         </button>
       </div>
+      <p className="text-xs text-foreground/45 mb-4">
+        Track rows, repeats, or anything else you need to count.
+      </p>
 
       {error && <p className="text-sm text-red-600 mb-3">{error}</p>}
 
@@ -346,7 +348,7 @@ export function StitchCounters({
           No counters yet. Add one to keep track of where you are.
         </p>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 @md:grid-cols-2 @3xl:grid-cols-3 gap-3">
           {counters.map((counter) => (
             <div
               key={counter.id}

@@ -321,6 +321,8 @@ export interface ExtractedPatternData {
   pattern_type?: string
   construction_method?: string
   stitch_techniques?: string[]
+  /** Notes to keep in mind beyond the step they're written in. See lib/patterns/reminders.ts. */
+  reminders?: Array<{ text: string; sections: string[]; trigger?: string | null }>
   details: {
     sizes?: string[]
     finished_measurements?: Record<string, Record<string, string>>
