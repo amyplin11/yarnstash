@@ -75,6 +75,9 @@ The projects routes speak the database's snake_case shape, like `/api/stash`; `p
 - `/api/patterns/upload/extract` — Queue a full extraction for a selected size; returns `202 { jobId }` (phase 2)
 - `/api/patterns/jobs/[id]` — Poll extraction job status
 - `/api/patterns/[id]/pdf` — Redirects to a 60-second signed URL for the stored PDF. The `pattern-pdfs` bucket is private, so this route is the only read path; `patterns.storage_path` (not the legacy `pdf_url`) is the source of truth
+- `/api/patterns/[id]/cover` — Redirects to a signed URL for the pattern's card photo (`patterns.cover_image_path` in the private `pattern-images` bucket); 404 when there is none
+
+Cover photos come from the PDF itself. `lib/patterns/cover-image.ts` (mupdf + sharp) finds the largest image on the first page or two, renders that region of the page and saves it as a WebP keyed by the PDF's hash, so copies of one PDF share a cover. The extraction worker does this after saving a pattern; a failure is logged, never fatal. `npm run covers:backfill` fills in patterns that have none. A PDF with no photo gets no cover and the card keeps its plain look. `mupdf` is listed in `serverExternalPackages` because it loads a WASM file from next to itself.
 - `/api/patterns/[id]/counters` — List (GET) and add (POST) a pattern's stitch counters
 - `/api/patterns/[id]/counters/[counterId]` — Rename or set the value (PATCH), remove (DELETE)
 

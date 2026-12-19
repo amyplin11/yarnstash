@@ -14,6 +14,8 @@ export interface Pattern {
   pdf_url?: string
   /** Object path within the `pattern-pdfs` bucket. Signed on demand for reads. */
   storage_path?: string
+  /** Object path of the card photo in the `pattern-images` bucket; null if none. */
+  cover_image_path?: string | null
   pdf_filename?: string
   ravelry_id?: number
   ravelry_url?: string

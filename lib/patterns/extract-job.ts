@@ -4,6 +4,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { ExtractedPatternData } from '@/lib/types/pattern'
 import { buildExtractionPrompt } from './extraction-prompt'
+import { saveCoverImage } from './cover-image'
 
 // claude-sonnet-4-20250514 was retired and now returns 404, which broke
 // extraction outright. Sonnet 5 is the documented successor for that tier.
@@ -108,6 +109,8 @@ export async function runExtractionJob(jobId: string): Promise<void> {
       pdfSha256
     )
 
+    await attachCoverImage(supabase, jobId, patternId, job.user_id, pdfBytes, pdfSha256)
+
     await updateJob(supabase, jobId, {
       status: 'succeeded',
       pattern_id: patternId,
@@ -123,6 +126,31 @@ export async function runExtractionJob(jobId: string): Promise<void> {
       error: message,
       finished_at: new Date().toISOString(),
     })
+  }
+}
+
+/**
+ * Gives the new pattern its card photo. A cover is decoration: any failure is
+ * logged and the pattern is saved without one, never failing the extraction.
+ */
+async function attachCoverImage(
+  supabase: SupabaseClient,
+  jobId: string,
+  patternId: string,
+  userId: string,
+  pdfBytes: Uint8Array,
+  pdfSha256: string
+) {
+  try {
+    const coverPath = await saveCoverImage(supabase, { userId, pdfBytes, pdfSha256 })
+    if (!coverPath) return
+    const { error } = await supabase
+      .from('patterns')
+      .update({ cover_image_path: coverPath })
+      .eq('id', patternId)
+    if (error) throw new Error(error.message)
+  } catch (error) {
+    console.error(`[job ${jobId}] cover image skipped:`, error)
   }
 }
 
