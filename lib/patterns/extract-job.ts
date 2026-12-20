@@ -1,9 +1,12 @@
 import { createHash } from 'crypto'
 import Anthropic from '@anthropic-ai/sdk'
+import { parseReminders } from './reminders'
+import { addGaugeSwatchSection } from './gauge-swatch'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { ExtractedPatternData } from '@/lib/types/pattern'
 import { buildExtractionPrompt } from './extraction-prompt'
+import { saveCoverImage } from './cover-image'
 
 // claude-sonnet-4-20250514 was retired and now returns 404, which broke
 // extraction outright. Sonnet 5 is the documented successor for that tier.
@@ -108,6 +111,28 @@ export async function runExtractionJob(jobId: string): Promise<void> {
       pdfSha256
     )
 
+    await attachCoverImage(supabase, jobId, patternId, job.user_id, pdfBytes, pdfSha256)
+
+    // A "Gauge swatch" section ahead of the pattern's own, written from its
+    // gauge. Not fatal: the pattern is usable without it.
+    try {
+      const gauge = extractedData.details?.gauge
+      await addGaugeSwatchSection(
+        supabase,
+        patternId,
+        {
+          gauge_stitches: gauge?.stitches,
+          gauge_rows: gauge?.rows,
+          gauge_needle_size: gauge?.needle_size,
+          gauge_notes: gauge?.notes,
+        },
+        (extractedData.sections ?? []).map((sec) => sec.section_name ?? '')
+      )
+    } catch (error) {
+      console.error(`[job ${jobId}] gauge swatch section skipped:`, error)
+      warnings.push('The gauge swatch section could not be added.')
+    }
+
     await updateJob(supabase, jobId, {
       status: 'succeeded',
       pattern_id: patternId,
@@ -123,6 +148,31 @@ export async function runExtractionJob(jobId: string): Promise<void> {
       error: message,
       finished_at: new Date().toISOString(),
     })
+  }
+}
+
+/**
+ * Gives the new pattern its card photo. A cover is decoration: any failure is
+ * logged and the pattern is saved without one, never failing the extraction.
+ */
+async function attachCoverImage(
+  supabase: SupabaseClient,
+  jobId: string,
+  patternId: string,
+  userId: string,
+  pdfBytes: Uint8Array,
+  pdfSha256: string
+) {
+  try {
+    const coverPath = await saveCoverImage(supabase, { userId, pdfBytes, pdfSha256 })
+    if (!coverPath) return
+    const { error } = await supabase
+      .from('patterns')
+      .update({ cover_image_path: coverPath })
+      .eq('id', patternId)
+    if (error) throw new Error(error.message)
+  } catch (error) {
+    console.error(`[job ${jobId}] cover image skipped:`, error)
   }
 }
 
@@ -299,6 +349,7 @@ async function persistPattern(
       raw_extraction: extractedData,
       construction_method: extractedData.construction_method,
       stitch_techniques: extractedData.stitch_techniques,
+      reminders: parseReminders(extractedData.reminders),
     })
     if (error) warnings.push(`Pattern details failed to save: ${error.message}`)
   }

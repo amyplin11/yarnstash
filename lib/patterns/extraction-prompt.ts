@@ -113,6 +113,14 @@ For construction notes, finishing, blocking, or other prose. Content:
 - text: The full text
 - topics: Array of tags, e.g. ["construction", "finishing", "blocking", "seaming"]
 
+## Reminders
+Some notes have to stay with the knitter after they read past them: a technique to use whenever something happens ("Use the German Short Row technique when working short rows, meaning when the pattern says to \"turn\""), a "Note:" or "Important:" box, or "throughout"/"from now on" guidance. Extract these as a top-level "reminders" array of:
+- text: The note, copied VERBATIM from the pattern, exactly as it also appears inside the instruction_text or notes content where it is written (so it can be found there)
+- sections: Array of section_name values the note applies to (every section where it matters, not just the one it is written in)
+- trigger: Optional single word from the instructions that calls for the note, e.g. "turn" for a short-row technique. Omit when the note applies to every step of those sections
+
+Only include notes that change how the knitter works later steps. Do NOT include a sentence that only describes the step it is in ("Now you will work short rows to shape the neck"), optional alternatives or tips, advice about washing or finished length, ordinary step text, sizing advice, yarn or gauge information, or general designer commentary. Most patterns have zero to three reminders; return an empty array when there are none.
+
 ## Section organization guidelines
 - Use the pattern's own section structure (e.g. "Body", "Sleeves", "Yoke", "Heel Turn")
 - If a section has both a chart and written instructions, create two sections in order

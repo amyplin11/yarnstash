@@ -14,6 +14,8 @@ export interface Pattern {
   pdf_url?: string
   /** Object path within the `pattern-pdfs` bucket. Signed on demand for reads. */
   storage_path?: string
+  /** Object path of the card photo in the `pattern-images` bucket; null if none. */
+  cover_image_path?: string | null
   pdf_filename?: string
   ravelry_id?: number
   ravelry_url?: string
@@ -319,6 +321,8 @@ export interface ExtractedPatternData {
   pattern_type?: string
   construction_method?: string
   stitch_techniques?: string[]
+  /** Notes to keep in mind beyond the step they're written in. See lib/patterns/reminders.ts. */
+  reminders?: Array<{ text: string; sections: string[]; trigger?: string | null }>
   details: {
     sizes?: string[]
     finished_measurements?: Record<string, Record<string, string>>

@@ -20,12 +20,16 @@
     "db:seed:generate": "tsx scripts/generate-seed.ts",
     "import:yarns": "tsx scripts/import-yarns.ts",
     "import:yarns:resume": "tsx scripts/import-yarns.ts --resume",
-    "storage:prune": "tsx scripts/prune-orphaned-pdfs.ts"
+    "storage:prune": "tsx scripts/prune-orphaned-pdfs.ts",
+    "covers:backfill": "tsx scripts/backfill-cover-images.ts",
+    "reminders:backfill": "tsx scripts/backfill-reminders.ts",
+    "swatch:backfill": "tsx scripts/backfill-gauge-swatch.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.78.0",
     "@supabase/supabase-js": "^2.95.3",
     "heic-to": "^1.5.2",
+    "mupdf": "^1.28.6",
     "next": "16.1.6",
     "react": "19.2.3",
     "react-dom": "19.2.3"
