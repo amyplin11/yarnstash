@@ -4,22 +4,21 @@ import { useEffect, useState } from 'react'
 
 export interface ProgressStep {
   section: string
-  text: string
 }
 
 /** Past this many steps only every few get a mark, so the marks stay apart. */
 const MAX_MARKS = 160
-/** The least the magnifying reaches either side of the pointer, in pixels. */
-const MIN_REACH = 26
+/** How many marks either side of your place, or the pointer, swell with it. */
+const SPREAD = 2.5
 
 /**
  * Where you are in the pattern, down the left edge of step-by-step like the
- * fore-edge of a book: one mark per step, a longer one where a section begins,
- * and the count beside your place. Pointing at it magnifies the nearby marks
- * and shows what step is there; clicking goes to it.
+ * fore-edge of a book: one mark per step, all alike except that they widen
+ * toward your place, with the count beside it. Pointing elsewhere widens the
+ * marks there too and names the step; clicking goes to it.
  *
- * On a touch screen a tap only opens the preview, and tapping the preview goes:
- * the edge of a phone is easy to brush, and moving also moves the saved place.
+ * On a touch screen a tap only names the step, and tapping the name goes: the
+ * edge of a phone is easy to brush, and moving also moves the saved place.
  */
 export function StepProgress({
   steps,
@@ -37,9 +36,6 @@ export function StepProgress({
   const percent = Math.round(((index + 1) / total) * 100)
   const every = Math.ceil(total / MAX_MARKS)
 
-  // Reach a couple of marks each way however far apart they are.
-  const reach = pointer ? Math.max(MIN_REACH, (pointer.height / total) * 2) : MIN_REACH
-
   const pointed = pointer
     ? Math.min(total - 1, Math.max(0, Math.floor((pointer.y / pointer.height) * total)))
     : null
@@ -56,7 +52,6 @@ export function StepProgress({
     setPointer({ y: e.clientY - box.top, height: box.height, touch: e.pointerType !== 'mouse' })
   }
 
-  const startsSection = (i: number) => i === 0 || steps[i].section !== steps[i - 1].section
   const place = (i: number) => `${((i + 0.5) / total) * 100}%`
 
   const describe = (i: number) => {
@@ -96,39 +91,44 @@ export function StepProgress({
           e.preventDefault()
           onGo(index + delta)
         }}
-        className="absolute inset-0 cursor-pointer touch-none rounded-r-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-terracotta"
+        className="absolute inset-y-0 left-0 w-9 cursor-pointer touch-none rounded-r-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-terracotta"
       >
         {steps.map((_, i) => {
-          const opens = startsSection(i)
-          if (i % every !== 0 && !opens && i !== index && i !== pointed) return null
-          const distance = pointer ? Math.abs(((i + 0.5) / total) * pointer.height - pointer.y) : Infinity
-          const near = distance < reach * 2.5 ? Math.exp(-((distance / reach) ** 2)) : 0
+          if (i % every !== 0 && i !== index && i !== pointed) return null
+          // 1 at your place or the pointer, fading to 0 a few marks away.
+          const swell = (from: number) => Math.exp(-(((i - from) / every / SPREAD) ** 2))
+          const near = Math.max(swell(index), pointed === null ? 0 : swell(pointed))
           return (
             <span
               key={i}
               aria-hidden="true"
-              className={`absolute left-0 h-0.5 origin-left rounded-r-full transition-transform duration-100 ease-out motion-reduce:transition-none ${
-                i === index ? 'w-4 sm:w-6' : opens ? 'w-3.5 sm:w-5' : 'w-2 sm:w-3'
-              } ${i === pointed ? 'bg-terracotta-deep' : i <= index ? 'bg-terracotta' : 'bg-ink/25'}`}
+              className={`absolute left-0 h-0.5 w-2 origin-left rounded-r-full transition-transform duration-150 ease-out motion-reduce:transition-none lg:w-3 ${
+                i === pointed ? 'bg-terracotta-deep' : i <= index ? 'bg-terracotta' : 'bg-ink/25'
+              }`}
               style={{
                 top: place(i),
-                // Short marks stretch more, so they all swell to about one length.
-                transform: `translateY(-50%) scale(${1 + near * (i === index ? 0.4 : opens ? 0.7 : 1.8)}, ${(i === index ? 1.75 : 1) + near})`,
+                transform: `translateY(-50%) scale(${1 + near * 1.3}, ${i === index || i === pointed ? 1.75 : 1})`,
               }}
             />
           )
         })}
-        <div
-          aria-hidden="true"
-          className={`absolute left-5 -translate-y-1/2 leading-tight tabular-nums transition-opacity sm:left-9 ${pointer ? 'opacity-0' : ''}`}
-          // Held off both ends so the count never runs out of the column.
-          style={{ top: `clamp(2.25rem, ${place(index)}, calc(100% - 2.25rem))` }}
-        >
-          <p className="text-[0.6875rem] text-ink-muted">Step</p>
-          <p className="font-display text-2xl leading-none text-terracotta">{index + 1}</p>
-          <p className="mt-0.5 whitespace-nowrap text-xs text-ink-muted">of {total}</p>
-          <p className="text-xs font-medium text-ink-muted">{percent}%</p>
-        </div>
+      </div>
+
+      <div
+        aria-hidden="true"
+        className={`pointer-events-none absolute left-5.5 -translate-y-1/2 whitespace-nowrap leading-tight tabular-nums transition-opacity lg:left-9 ${pointer ? 'opacity-0' : ''}`}
+        // Held off both ends so the count never runs out of the column.
+        style={{ top: `clamp(1.25rem, ${place(index)}, calc(100% - 1.25rem))` }}
+      >
+        {/* A phone has room only for the bare numbers. */}
+        <p className="text-xs font-semibold text-terracotta lg:text-sm">
+          <span className="lg:hidden">{index + 1}/{total}</span>
+          <span className="hidden lg:inline">Step {index + 1}</span>
+        </p>
+        <p className="text-[0.6875rem] text-ink-muted lg:text-xs">
+          <span className="hidden lg:inline">of {total} · </span>
+          {percent}%
+        </p>
       </div>
 
       {preview && pointed !== null && (
@@ -139,19 +139,11 @@ export function StepProgress({
             onGo(pointed)
             setPointer(null)
           }}
-          className={`absolute left-8 z-30 w-64 -translate-y-1/2 rounded-2xl border border-line bg-surface px-4 py-3 text-left shadow-[0_24px_60px_-24px_rgba(28,26,23,0.6)] sm:left-12 sm:w-72 ${pointer?.touch ? '' : 'pointer-events-none'}`}
-          style={{ top: `clamp(4rem, ${place(pointed)}, calc(100% - 4rem))` }}
+          className={`absolute left-6 z-30 flex max-w-[16rem] -translate-y-1/2 items-baseline gap-2 whitespace-nowrap rounded-full border border-line bg-surface px-3.5 py-1.5 text-sm shadow-[0_12px_30px_-14px_rgba(28,26,23,0.55)] lg:left-9 lg:max-w-sm ${pointer?.touch ? '' : 'pointer-events-none'}`}
+          style={{ top: `clamp(1.25rem, ${place(pointed)}, calc(100% - 1.25rem))` }}
         >
-          <span className="flex items-baseline justify-between gap-3">
-            <span className="min-w-0 truncate font-display text-lg text-ink">{preview.section}</span>
-            <span className="shrink-0 text-xs font-medium text-terracotta">
-              {pointed === index ? 'You’re here' : preview.position}
-            </span>
-          </span>
-          <span className="mt-1 line-clamp-2 text-sm leading-snug text-foreground/75">{steps[pointed].text}</span>
-          <span className="mt-1.5 block text-xs text-ink-muted">
-            Step {pointed + 1} of {total} · {Math.round(((pointed + 1) / total) * 100)}%
-          </span>
+          <span className="min-w-0 truncate font-semibold text-ink">{preview.section}</span>
+          <span className="shrink-0 text-ink-muted">{preview.position}</span>
         </button>
       )}
     </div>

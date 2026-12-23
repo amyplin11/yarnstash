@@ -733,7 +733,7 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
         className="relative flex flex-col bg-background"
         style={{ height: 'calc(100dvh - var(--app-header-h, 0px))' }}
       >
-        <main className="mx-auto flex min-h-0 w-full max-w-5xl flex-1 flex-col px-4 sm:px-6 lg:pl-24 lg:pr-8 pt-4 pb-4">
+        <main className="mx-auto flex min-h-0 w-full max-w-5xl flex-1 flex-col px-4 sm:px-6 lg:pl-[7.5rem] lg:pr-8 pt-4 pb-4">
           {/* Top bar */}
           <div className="flex shrink-0 items-center justify-between gap-3 mb-3">
             <button
@@ -784,10 +784,10 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
             {/* Flush with the screen's edge: beside the cards on a phone, the
                 full height of the view on wide screens. */}
             <StepProgress
-              steps={flatSteps.map((s) => ({ section: s.sectionName, text: textForSize(s.instruction) }))}
+              steps={flatSteps.map((s) => ({ section: s.sectionName }))}
               index={currentStepIndex}
               onGo={goToStep}
-              className="z-20 -ml-4 w-14 shrink-0 sm:-ml-6 sm:w-20 lg:absolute lg:inset-y-4 lg:left-0 lg:ml-0"
+              className="z-20 -ml-4 w-14 shrink-0 sm:-ml-6 sm:w-16 lg:absolute lg:inset-y-4 lg:left-0 lg:ml-0 lg:w-28"
             />
             <div className="flex min-w-0 flex-1 flex-col">
               <StepPreview
