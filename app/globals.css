@@ -32,10 +32,11 @@
   --color-sage: #8b9a7b;
   --color-sage-deep: #6f7e60;
   --color-sage-soft: #e7ebe0;
-  /* The bookmark's own green: brighter than sage, so it is easy to find. */
-  --color-bookmark: #1f7a45;
-  --color-bookmark-deep: #155c33;
-  --color-bookmark-soft: #c3e8cf;
+  /* Bookmark: the sage of the Pattern Instructions panel, a few steps deeper
+     so the marked word and its labels read clearly on white and on the panel. */
+  --color-bookmark: #5f6e51;
+  --color-bookmark-deep: #46533a;
+  --color-bookmark-soft: #d3ddc6;
   --color-sand: #d8d0bd;
   --color-sand-soft: #efeadd;
   --color-honey: #96702c;

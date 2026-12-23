@@ -98,9 +98,9 @@ export function BookmarkableText({
             <mark
               key={i}
               id={BOOKMARK_ELEMENT_ID}
-              className={`scroll-mt-24 rounded-md bg-bookmark-soft mx-0.5 px-1 py-0.5 font-semibold text-bookmark-deep ring-2 ring-bookmark ${pick}`}
+              className={`scroll-mt-24 rounded-md bg-bookmark-soft px-1 py-0.5 font-medium text-bookmark-deep ${pick}`}
             >
-              <BookmarkIcon className="mr-0.5 inline-block h-[1.1em] w-[1.1em] align-text-bottom text-bookmark" />
+              <BookmarkIcon className="mr-1 inline-block h-[0.95em] w-[0.95em] -translate-y-px align-middle text-bookmark" />
               <span className="sr-only">Bookmark: </span>
               {t.text}
             </mark>
