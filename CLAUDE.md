@@ -92,6 +92,12 @@ Reminders are notes a pattern expects you to remember after reading past them ("
 
 Notes live in `pattern_notes`: one note per part per size (unique on `user_id, pattern_id, size, part_key`, nulls not distinct). A note attaches to a step (`instruction_id`), a section (`section_id`), a yarn (`material_id`), or a block with no row of its own (`anchor`: `gauge` / `needles` / `notions`); none set means the whole pattern. Gauge, needles and yarn notes also carry `used` (JSONB), the knitter's "what I used" against what the pattern calls for, filled in through a small form (`UsedNote`); its shape and validation live in `lib/patterns/note-used.ts`. `part_key` names the part without row ids (`needles`, `section:body#1`, `step:body#1/12`), computed server-side by `lib/patterns/note-parts.ts`, so a note can be matched on another copy of the pattern. A pattern extracted for one size is its own `patterns` row, so knitting a second size means a second upload; `lib/patterns/linked-copies.ts` links copies by `patterns.pdf_sha256` (set by the extraction worker) or by same name + designer. The page renders `PartNote` under each part and `AllNotesView` for the full list, both fed by one `usePatternNotes(patternId, size)`; notes for other sizes or copies show beneath, read-only, as "For size S".
 
+The yarn form's Yarn and Colorway fields (`YarnUsedFields`, on the shared `ComboField`) suggest but never restrict: yarn from the stash, then the catalog through `/api/yarns/suggest?scope=all` (which includes discontinued yarn); colorway from the stash, then `lib/yarns/common-colors.ts`, because the catalog stores no colorways.
+
+A designer's name links to `/patterns/designer/[name]`, the user's patterns by that designer. Designers are free text on `patterns`, matched ignoring case and spacing by `lib/patterns/designer.ts`.
+
+Step-by-step shows the current step between faded previews of its neighbours (`StepPreview`), with `StepProgress` down the left edge (a mark per step, widening toward the current one; a ribbon on the bookmarked one; hover names the step, click goes; on wide screens the bookmark buttons are pinned beside its top), and hides the floating feedback button, which would cover Previous.
+
 ### Context providers
 
 Layout wraps the app in a provider hierarchy: `AuthProvider` → `ProjectsProvider` → `UploadProvider` → Navbar + children + `UploadStatusBar`.

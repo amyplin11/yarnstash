@@ -85,8 +85,8 @@ export function BookmarkableText({
                 onPlace(t.offset)
               }}
               aria-label={`Bookmark at "${t.text}"`}
-              className={`inline rounded px-0.5 -mx-0.5 align-baseline text-inherit transition-colors hover:bg-terracotta/20 hover:text-terracotta-deep focus:outline-none focus-visible:ring-2 focus-visible:ring-terracotta ${
-                marked ? 'bg-terracotta/15' : shade
+              className={`inline rounded px-0.5 -mx-0.5 align-baseline text-inherit transition-colors hover:bg-bookmark-soft hover:text-bookmark-deep focus:outline-none focus-visible:ring-2 focus-visible:ring-bookmark ${
+                marked ? 'bg-bookmark-soft' : shade
               } ${pick}`}
             >
               {t.text}
@@ -98,9 +98,9 @@ export function BookmarkableText({
             <mark
               key={i}
               id={BOOKMARK_ELEMENT_ID}
-              className={`scroll-mt-24 rounded bg-terracotta/15 px-0.5 -mx-0.5 text-inherit ${pick}`}
+              className={`scroll-mt-24 rounded-md bg-bookmark-soft px-1 py-0.5 font-medium text-bookmark-deep ${pick}`}
             >
-              <BookmarkIcon className="mr-0.5 inline-block h-[0.9em] w-[0.9em] -translate-y-px align-baseline text-terracotta" />
+              <BookmarkIcon className="mr-1 inline-block h-[0.95em] w-[0.95em] -translate-y-px align-middle text-bookmark" />
               <span className="sr-only">Bookmark: </span>
               {t.text}
             </mark>

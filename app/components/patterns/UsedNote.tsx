@@ -14,6 +14,7 @@ import {
   type NoteUsed,
   type NoteUsedKind,
 } from '@/lib/patterns/note-used'
+import { YarnUsedFields } from './YarnUsedFields'
 import { otherNoteLabel, type PatternNotesApi } from './usePatternNotes'
 
 /** The pattern's own values, shown as placeholders so the form reads as "yours vs. theirs". */
@@ -267,48 +268,31 @@ export function UsedNote({
           )}
 
           {kind === 'yarn' && (
-            <>
+            <YarnUsedFields
+              idPrefix={listId}
+              yarn={draft.yarn}
+              colorway={draft.colorway}
+              onChange={update}
+              patternYarn={hints.yarn}
+              labelClassName={label}
+              inputClassName={input}
+            >
               <div>
-                <label className={label} htmlFor={`${listId}-yarn`}>Yarn</label>
+                <label className={label} htmlFor={`${listId}-balls`}>Balls used</label>
                 <input
-                  id={`${listId}-yarn`}
-                  autoFocus
-                  maxLength={MAX_USED_FIELD_LENGTH}
-                  value={draft.yarn}
-                  onChange={(e) => update({ yarn: e.target.value })}
-                  placeholder={hints.yarn ? `Pattern: ${hints.yarn}` : 'Brand and yarn name'}
+                  id={`${listId}-balls`}
+                  type="number"
+                  inputMode="decimal"
+                  min={0.5}
+                  max={MAX_BALLS}
+                  step={0.5}
+                  value={draft.balls}
+                  onChange={(e) => update({ balls: e.target.value })}
+                  placeholder="e.g. 5"
                   className={input}
                 />
               </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className={label} htmlFor={`${listId}-color`}>Colorway</label>
-                  <input
-                    id={`${listId}-color`}
-                    maxLength={MAX_USED_FIELD_LENGTH}
-                    value={draft.colorway}
-                    onChange={(e) => update({ colorway: e.target.value })}
-                    placeholder="e.g. Rust"
-                    className={input}
-                  />
-                </div>
-                <div>
-                  <label className={label} htmlFor={`${listId}-balls`}>Balls used</label>
-                  <input
-                    id={`${listId}-balls`}
-                    type="number"
-                    inputMode="decimal"
-                    min={0.5}
-                    max={MAX_BALLS}
-                    step={0.5}
-                    value={draft.balls}
-                    onChange={(e) => update({ balls: e.target.value })}
-                    placeholder="e.g. 5"
-                    className={input}
-                  />
-                </div>
-              </div>
-            </>
+            </YarnUsedFields>
           )}
 
           {hints.needleSizes && hints.needleSizes.length > 0 && (

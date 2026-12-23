@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { Card } from '@/app/components/ui/Card'
 import type { Pattern } from '@/lib/types/pattern'
 import { PatternCover } from './PatternCover'
+import { DesignerLink } from './DesignerLink'
 
 /**
  * A pattern being knitted right now, as shown under "Current Projects".
@@ -26,7 +27,7 @@ export function ActiveProjectCard({ pattern }: { pattern: Pattern }) {
           </div>
 
           {pattern.designer && (
-            <p className="mt-2 text-sm text-parchment/75">by {pattern.designer}</p>
+            <p className="mt-2 text-sm text-parchment/75">by <DesignerLink designer={pattern.designer} inCard /></p>
           )}
 
           <dl className="mt-6 mb-6 space-y-1 text-sm text-parchment/75">

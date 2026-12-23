@@ -6,11 +6,10 @@ import Link from 'next/link'
 import { useAuth } from '@/lib/auth/AuthContext'
 import { Card } from '@/app/components/ui/Card'
 import { Button } from '@/app/components/ui/Button'
-import { Badge } from '@/app/components/ui/Badge'
 import { Pattern } from '@/lib/types/pattern'
 import { activeProjects } from '@/lib/patterns/progress'
 import { ActiveProjectCard } from '@/app/components/patterns/ActiveProjectCard'
-import { PatternCover } from '@/app/components/patterns/PatternCover'
+import { PatternCard } from '@/app/components/patterns/PatternCard'
 
 export default function PatternsPage() {
   const { user, loading: authLoading } = useAuth()
@@ -170,51 +169,12 @@ export default function PatternsPage() {
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
               {restOfLibrary.map((pattern) => (
-              <Link key={pattern.id} href={`/patterns/${pattern.id}`}>
-                <Card className="flex h-full flex-col overflow-hidden hover:shadow-lg transition-shadow cursor-pointer">
-                  <PatternCover pattern={pattern} />
-                  <div className="flex flex-1 flex-col p-6">
-                    <div className="flex items-start justify-between mb-3">
-                      <h3 className="text-xl font-semibold text-foreground">
-                        {pattern.name}
-                      </h3>
-                      {!pattern.cover_image_path && <span className="text-2xl">📄</span>}
-                    </div>
-
-                    {pattern.designer && (
-                      <p className="text-sm text-foreground/70 mb-2">
-                        by {pattern.designer}
-                      </p>
-                    )}
-
-                    {pattern.difficulty && (
-                      <div className="mb-3">
-                        <Badge variant="secondary" text={pattern.difficulty} />
-                      </div>
-                    )}
-
-                    {pattern.pattern_type && (
-                      <p className="text-sm text-foreground/60 mb-3">
-                        {pattern.pattern_type}
-                      </p>
-                    )}
-
-                    <div className="mt-auto pt-4 border-t border-foreground/10 flex items-center justify-between">
-                      <p className="text-xs text-foreground/50">
-                        Uploaded {new Date(pattern.created_at!).toLocaleDateString()}
-                      </p>
-                      <button
-                        onClick={(e) => handleDelete(e, pattern.id, pattern.name)}
-                        disabled={deletingId === pattern.id}
-                        className="text-xs text-foreground/40 hover:text-red-600 dark:hover:text-red-400 transition-colors disabled:opacity-50"
-                        title="Delete pattern"
-                      >
-                        {deletingId === pattern.id ? 'Deleting...' : 'Delete'}
-                      </button>
-                    </div>
-                  </div>
-                </Card>
-              </Link>
+                <PatternCard
+                  key={pattern.id}
+                  pattern={pattern}
+                  onDelete={handleDelete}
+                  deleting={deletingId === pattern.id}
+                />
               ))}
             </div>
           </section>
