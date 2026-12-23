@@ -9,6 +9,7 @@ import { buildExtractionPrompt } from './extraction-prompt'
 import { saveCoverImage } from './cover-image'
 import { storePatternImages } from './pattern-images'
 import { extractPdfImages } from './pdf-images'
+import { normalizeLigaturesDeep } from './normalize-text'
 
 // claude-sonnet-4-20250514 was retired and now returns 404, which broke
 // extraction outright. Sonnet 5 is the documented successor for that tier.
@@ -292,7 +293,7 @@ function parseExtraction(
   }
 
   try {
-    const parsed = JSON.parse(jsonText) as ExtractedPatternData
+    const parsed = normalizeLigaturesDeep(JSON.parse(jsonText) as ExtractedPatternData)
     console.log(
       `Extraction parsed (size: ${selectedSize ?? 'all'}): ` +
         `${parsed.sections?.length ?? 0} sections, ` +
