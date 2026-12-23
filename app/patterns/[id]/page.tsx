@@ -320,6 +320,39 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
     [flatSteps, saveProgress, currentStepIndex]
   )
 
+  // Arrow keys in step-by-step: left/right are Previous/Next. Up/down are too,
+  // once a step too long for its card has been scrolled to that end.
+  const stepBodyRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!followMode || notesView) return
+    const onKey = (e: KeyboardEvent) => {
+      // defaultPrevented: the timeline handles its own arrows when focused.
+      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return
+      const target = e.target as HTMLElement | null
+      if (target?.closest('input, textarea, select, [contenteditable="true"]')) return
+
+      const vertical = e.key === 'ArrowUp' || e.key === 'ArrowDown'
+      const delta =
+        e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0
+      if (!delta) return
+      e.preventDefault()
+
+      const card = stepBodyRef.current?.parentElement
+      if (vertical && card) {
+        const left = delta > 0 ? card.scrollHeight - card.clientHeight - card.scrollTop : card.scrollTop
+        if (left > 1) {
+          card.scrollBy({ top: delta * 80 })
+          return
+        }
+      }
+      // A held key scrolls, but shouldn't race through the steps.
+      if (e.repeat) return
+      goToStep(currentStepIndex + delta)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [followMode, notesView, goToStep, currentStepIndex])
+
   const enterFollowMode = useCallback(() => {
     if (data?.wip?.current_instruction_id && flatSteps.length > 0) {
       const savedIndex = flatSteps.findIndex(
@@ -833,7 +866,7 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
                   : ''
               }`}>
                 {/* Auto margins centre a short step and give way when a long one scrolls. */}
-                <div className="my-auto w-full">
+                <div ref={stepBodyRef} className="my-auto w-full">
                   {/* Section, then where in it: "Body  Step 2 of 5", or the pattern's own
                       row numbers with the count after them. */}
                   <div className="mb-4 flex flex-wrap items-baseline gap-x-3 gap-y-1">
