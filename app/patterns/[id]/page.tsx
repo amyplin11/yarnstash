@@ -759,7 +759,7 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
 
           {/* Progress */}
           <div className="shrink-0 mb-3">
-            <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-sm">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-sm">
               <p className="min-w-0 text-foreground/70">
                 <span className="font-semibold text-foreground">{currentStep.sectionName}</span>
                 {' · '}
@@ -781,108 +781,120 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
                 </p>
               </div>
             </div>
-            <div className="w-full bg-foreground/10 rounded-full h-1.5">
+          </div>
+
+          {/* The steps, with progress running down their left side. */}
+          <div className="flex min-h-0 flex-1 gap-3 sm:gap-5">
+            <div
+              role="progressbar"
+              aria-label="Pattern progress"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={percent}
+              className="w-1.5 shrink-0 overflow-hidden rounded-full bg-foreground/10"
+            >
               <div
-                className="bg-terracotta h-1.5 rounded-full transition-all duration-300"
-                style={{ width: `${percent}%` }}
+                className="w-full rounded-full bg-terracotta transition-[height] duration-300"
+                style={{ height: `${percent}%` }}
+              />
+            </div>
+            <div className="flex min-w-0 flex-1 flex-col">
+              <StepPreview
+                side="previous"
+                step={flatSteps[currentStepIndex - 1]}
+                text={flatSteps[currentStepIndex - 1] && textForSize(flatSteps[currentStepIndex - 1].instruction)}
+                currentSection={currentStep.sectionName}
+                onClick={() => goToStep(currentStepIndex - 1)}
+              />
+
+              {/* The step in focus. Keyed by step so each new one starts scrolled to
+                  the top. */}
+              <Card key={instr.id} className={`relative z-10 my-2 flex min-h-0 flex-1 flex-col overflow-y-auto p-5 shadow-[0_24px_60px_-34px_rgba(28,26,23,0.65)] sm:p-8 ${
+                stepFrom === 'below' ? 'animate-step-in [--step-from:2.5rem]' : stepFrom === 'above' ? 'animate-step-in [--step-from:-2.5rem]' : ''
+              } ${
+                instr.is_setup_row
+                  ? 'border-blue-300 dark:border-blue-800 bg-blue-50/50 dark:bg-blue-950/10'
+                  : instr.is_decrease_row
+                  ? 'border-amber-300 dark:border-amber-800 bg-amber-50/50 dark:bg-amber-950/10'
+                  : instr.is_increase_row
+                  ? 'border-green-300 dark:border-green-800 bg-green-50/50 dark:bg-green-950/10'
+                  : ''
+              }`}>
+                {/* Auto margins centre a short step and give way when a long one scrolls. */}
+                <div className="my-auto w-full">
+                  {/* Row/step label */}
+                  <div className="flex items-center gap-2 mb-4">
+                    <span className="text-lg font-mono font-bold text-terracotta dark:text-terracotta">
+                      {stepLabel(instr)}
+                    </span>
+
+                    {/* Flags */}
+                    {instr.is_setup_row && <Badge text="setup" variant="info" />}
+                    {instr.is_decrease_row && <Badge text="decrease" variant="warning" />}
+                    {instr.is_increase_row && <Badge text="increase" variant="success" />}
+                  </div>
+
+                  {/* Instruction text */}
+                  <ReminderCallout
+                    reminders={remindersForStep(reminders, currentStep.sectionName, textForSize(instr))}
+                    className="mb-5"
+                  />
+                  {renderInstructionText(textForSize(instr), instr.id, currentStep.sectionName, true)}
+
+                  {/* Repeat info */}
+                  {instr.is_repeat && instr.repeat_count && (
+                    <div className="mt-4 p-3 bg-terracotta-soft dark:bg-terracotta-deep/20 rounded-lg">
+                      <p className="text-sm font-medium text-terracotta-deep dark:text-terracotta">
+                        Repeat {instr.repeat_count}
+                      </p>
+                    </div>
+                  )}
+
+                  {/* Notes */}
+                  {instr.notes && (
+                    <div className="mt-4 p-3 bg-foreground/5 rounded-lg">
+                      <p className="text-sm text-foreground/70 italic">{instr.notes}</p>
+                    </div>
+                  )}
+
+                  {/* The knitter's own notes: this step's, then its section's */}
+                  {noteFor(instr.id, { className: 'mt-4', addLabel: 'Add a note to this step' })}
+                  {patternNotes.mine(partsByTarget.get(currentStep.sectionId)?.key ?? '') && (
+                    <div className="mt-3">
+                      <p className="text-xs font-semibold text-foreground/50 uppercase tracking-wide mb-1">
+                        {currentStep.sectionName} note
+                      </p>
+                      {noteFor(currentStep.sectionId)}
+                    </div>
+                  )}
+
+                  {/* Size variations — only show when no size is selected */}
+                  {!selectedSize && instr.size_variations && Object.keys(instr.size_variations).length > 0 && (
+                    <div className="mt-4 border-t border-foreground/10 pt-4">
+                      <p className="text-xs font-semibold text-foreground/50 uppercase tracking-wide mb-2">
+                        Size variations
+                      </p>
+                      <div className="space-y-1">
+                        {Object.entries(instr.size_variations).map(([size, text]) => (
+                          <p key={size} className="text-sm text-foreground/70">
+                            <span className="font-medium">{size}:</span> {text}
+                          </p>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </Card>
+
+              <StepPreview
+                side="next"
+                step={flatSteps[currentStepIndex + 1]}
+                text={flatSteps[currentStepIndex + 1] && textForSize(flatSteps[currentStepIndex + 1].instruction)}
+                currentSection={currentStep.sectionName}
+                onClick={() => goToStep(currentStepIndex + 1)}
               />
             </div>
           </div>
-
-          <StepPreview
-            side="previous"
-            step={flatSteps[currentStepIndex - 1]}
-            text={flatSteps[currentStepIndex - 1] && textForSize(flatSteps[currentStepIndex - 1].instruction)}
-            currentSection={currentStep.sectionName}
-            onClick={() => goToStep(currentStepIndex - 1)}
-          />
-
-          {/* The step in focus. Keyed by step so each new one starts scrolled to
-              the top. */}
-          <Card key={instr.id} className={`relative z-10 my-2 flex min-h-0 flex-1 flex-col overflow-y-auto p-5 shadow-[0_24px_60px_-34px_rgba(28,26,23,0.65)] sm:p-8 ${
-            stepFrom === 'below' ? 'animate-step-in [--step-from:2.5rem]' : stepFrom === 'above' ? 'animate-step-in [--step-from:-2.5rem]' : ''
-          } ${
-            instr.is_setup_row
-              ? 'border-blue-300 dark:border-blue-800 bg-blue-50/50 dark:bg-blue-950/10'
-              : instr.is_decrease_row
-              ? 'border-amber-300 dark:border-amber-800 bg-amber-50/50 dark:bg-amber-950/10'
-              : instr.is_increase_row
-              ? 'border-green-300 dark:border-green-800 bg-green-50/50 dark:bg-green-950/10'
-              : ''
-          }`}>
-            {/* Auto margins centre a short step and give way when a long one scrolls. */}
-            <div className="my-auto w-full">
-              {/* Row/step label */}
-              <div className="flex items-center gap-2 mb-4">
-                <span className="text-lg font-mono font-bold text-terracotta dark:text-terracotta">
-                  {stepLabel(instr)}
-                </span>
-
-                {/* Flags */}
-                {instr.is_setup_row && <Badge text="setup" variant="info" />}
-                {instr.is_decrease_row && <Badge text="decrease" variant="warning" />}
-                {instr.is_increase_row && <Badge text="increase" variant="success" />}
-              </div>
-
-              {/* Instruction text */}
-              <ReminderCallout
-                reminders={remindersForStep(reminders, currentStep.sectionName, textForSize(instr))}
-                className="mb-5"
-              />
-              {renderInstructionText(textForSize(instr), instr.id, currentStep.sectionName, true)}
-
-              {/* Repeat info */}
-              {instr.is_repeat && instr.repeat_count && (
-                <div className="mt-4 p-3 bg-terracotta-soft dark:bg-terracotta-deep/20 rounded-lg">
-                  <p className="text-sm font-medium text-terracotta-deep dark:text-terracotta">
-                    Repeat {instr.repeat_count}
-                  </p>
-                </div>
-              )}
-
-              {/* Notes */}
-              {instr.notes && (
-                <div className="mt-4 p-3 bg-foreground/5 rounded-lg">
-                  <p className="text-sm text-foreground/70 italic">{instr.notes}</p>
-                </div>
-              )}
-
-              {/* The knitter's own notes: this step's, then its section's */}
-              {noteFor(instr.id, { className: 'mt-4', addLabel: 'Add a note to this step' })}
-              {patternNotes.mine(partsByTarget.get(currentStep.sectionId)?.key ?? '') && (
-                <div className="mt-3">
-                  <p className="text-xs font-semibold text-foreground/50 uppercase tracking-wide mb-1">
-                    {currentStep.sectionName} note
-                  </p>
-                  {noteFor(currentStep.sectionId)}
-                </div>
-              )}
-
-              {/* Size variations — only show when no size is selected */}
-              {!selectedSize && instr.size_variations && Object.keys(instr.size_variations).length > 0 && (
-                <div className="mt-4 border-t border-foreground/10 pt-4">
-                  <p className="text-xs font-semibold text-foreground/50 uppercase tracking-wide mb-2">
-                    Size variations
-                  </p>
-                  <div className="space-y-1">
-                    {Object.entries(instr.size_variations).map(([size, text]) => (
-                      <p key={size} className="text-sm text-foreground/70">
-                        <span className="font-medium">{size}:</span> {text}
-                      </p>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-          </Card>
-
-          <StepPreview
-            side="next"
-            step={flatSteps[currentStepIndex + 1]}
-            text={flatSteps[currentStepIndex + 1] && textForSize(flatSteps[currentStepIndex + 1].instruction)}
-            currentSection={currentStep.sectionName}
-            onClick={() => goToStep(currentStepIndex + 1)}
-          />
 
           {/* Pinned controls. Counters sit between the step buttons where there
               is room, and in their own row above them on a phone. */}
