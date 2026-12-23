@@ -720,8 +720,6 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
       (s) => s.instruction.id === instr.id
     ) + 1
 
-    const percent = Math.round(((currentStepIndex + 1) / flatSteps.length) * 100)
-
     // Fixed-height column: a slim header, then the step between previews of its
     // neighbours, then the counters and Previous/Next pinned to the bottom. The
     // step takes all the height that's left and scrolls inside itself, so
@@ -776,28 +774,13 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
                     Go to bookmark
                   </button>
                 )}
-                <p className="text-foreground/60">
-                  Step {currentStepIndex + 1} of {flatSteps.length} · {percent}%
-                </p>
               </div>
             </div>
           </div>
 
-          {/* The steps, with progress running down their left side. */}
-          <div className="flex min-h-0 flex-1 gap-3 sm:gap-5">
-            <div
-              role="progressbar"
-              aria-label="Pattern progress"
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={percent}
-              className="w-1.5 shrink-0 overflow-hidden rounded-full bg-foreground/10"
-            >
-              <div
-                className="w-full rounded-full bg-terracotta transition-[height] duration-300"
-                style={{ height: `${percent}%` }}
-              />
-            </div>
+          {/* The steps, with progress marked down their left side. */}
+          <div className="flex min-h-0 flex-1 gap-2 sm:gap-4">
+            <StepProgress index={currentStepIndex} total={flatSteps.length} />
             <div className="flex min-w-0 flex-1 flex-col">
               <StepPreview
                 side="previous"
@@ -1544,6 +1527,46 @@ function stepLabel(instr: Instruction): string {
   return instr.row_start === instr.row_end || !instr.row_end
     ? `Row ${instr.row_start}`
     : `Rows ${instr.row_start}–${instr.row_end}`
+}
+
+/** Past this many steps a dash stands for several, so they stay apart. */
+const MAX_PROGRESS_DASHES = 40
+
+/**
+ * How far through the pattern you are: a column of dashes, one per step, with
+ * the count sitting where you are and the finished steps above it.
+ */
+function StepProgress({ index, total }: { index: number; total: number }) {
+  const slots = Math.min(total, MAX_PROGRESS_DASHES)
+  const here = total > 1 ? Math.round((index / (total - 1)) * (slots - 1)) : 0
+  const percent = Math.round(((index + 1) / total) * 100)
+  return (
+    <div
+      role="progressbar"
+      aria-label="Pattern progress"
+      aria-valuemin={1}
+      aria-valuemax={total}
+      aria-valuenow={index + 1}
+      aria-valuetext={`Step ${index + 1} of ${total}, ${percent}%`}
+      className="flex w-11 shrink-0 flex-col justify-between py-1 sm:w-14"
+    >
+      {Array.from({ length: slots }, (_, i) =>
+        i === here ? (
+          <div key="here" className="my-1 shrink-0 leading-tight tabular-nums">
+            <p className="text-[0.6875rem] text-ink-muted">Step</p>
+            <p className="font-display text-2xl leading-none text-terracotta sm:text-3xl">{index + 1}</p>
+            <p className="mt-0.5 text-xs text-ink-muted">of {total}</p>
+            <p className="text-xs font-medium text-ink-muted">{percent}%</p>
+          </div>
+        ) : (
+          <span
+            key={i}
+            className={`h-[3px] w-4 shrink rounded-full ${i < here ? 'bg-terracotta' : 'bg-line-strong'}`}
+          />
+        )
+      )}
+    </div>
+  )
 }
 
 /**
