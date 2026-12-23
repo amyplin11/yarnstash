@@ -7,6 +7,8 @@ import { mapWeightName, type YarnSuggestion } from '@/lib/types'
 const MIN_QUERY_LENGTH = 2
 const MAX_BRANDS = 4
 const MAX_YARNS = 6
+/** With `scope=all`: a picker for yarn already used, so a longer list. */
+const MAX_YARNS_ALL = 25
 
 interface SuggestionRow {
   ravelry_id: number
@@ -18,6 +20,10 @@ interface SuggestionRow {
 
 export async function GET(request: NextRequest) {
   const query = (request.nextUrl.searchParams.get('q') || '').trim()
+
+  // The catalog search only suggests yarn you can still buy. `scope=all` also
+  // includes discontinued yarn, for recording what a project was knit with.
+  const all = request.nextUrl.searchParams.get('scope') === 'all'
 
   const empty = { brands: [], yarns: [] }
 
@@ -37,13 +43,15 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
-    const { data, error } = await supabase
+    let dbQuery = supabase
       .from('yarns')
       .select('ravelry_id, name, yarn_company_name, yarn_weight_name, first_photo_url')
-      .eq('discontinued', false)
       .textSearch('search_vector', tsQuery, { config: 'english' })
+    if (!all) dbQuery = dbQuery.eq('discontinued', false)
+
+    const { data, error } = await dbQuery
       .order('rating_average', { ascending: false, nullsFirst: false })
-      .limit(MAX_YARNS)
+      .limit(all ? MAX_YARNS_ALL : MAX_YARNS)
 
     if (error) {
       console.error('Error fetching yarn suggestions:', error)

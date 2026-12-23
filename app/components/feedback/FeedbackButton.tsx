@@ -52,6 +52,7 @@ export function FeedbackButton() {
   return (
     <a
       href={href}
+      data-feedback-button
       aria-label={`Send feedback to ${FEEDBACK_EMAIL}`}
       className={`fixed bottom-4 left-4 z-50 inline-flex items-center gap-2 rounded-full border border-line bg-surface px-4 py-2.5 text-sm font-medium text-ink-muted shadow-[0_10px_30px_-18px_rgba(28,26,23,0.7)] transition-colors hover:bg-parchment-deep hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-terracotta focus-visible:ring-offset-2 focus-visible:ring-offset-parchment ${offset}`}
     >

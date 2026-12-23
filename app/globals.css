@@ -32,6 +32,10 @@
   --color-sage: #8b9a7b;
   --color-sage-deep: #6f7e60;
   --color-sage-soft: #e7ebe0;
+  /* The bookmark's own green: brighter than sage, so it is easy to find. */
+  --color-bookmark: #1f7a45;
+  --color-bookmark-deep: #155c33;
+  --color-bookmark-soft: #c3e8cf;
   --color-sand: #d8d0bd;
   --color-sand-soft: #efeadd;
   --color-honey: #96702c;
@@ -92,4 +96,26 @@ body {
 ::selection {
   background: var(--color-terracotta-soft);
   color: var(--color-terracotta-deep);
+}
+
+/* Step-by-step: the step you moved to slides in from the side it came from. */
+@keyframes step-in {
+  from {
+    opacity: 0.4;
+    transform: translateY(var(--step-from, 0));
+  }
+}
+@utility animate-step-in {
+  animation: step-in 220ms ease-out;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+/*
+ * Step-by-step fills the screen and pins its controls to the bottom, where the
+ * floating feedback button would cover Previous. It is back on every other view.
+ */
+body:has([data-step-view]) [data-feedback-button] {
+  display: none;
 }

@@ -16,6 +16,7 @@ import { AllNotesView } from '@/app/components/patterns/AllNotesView'
 import { NotesDigest } from '@/app/components/patterns/NotesDigest'
 import { YarnsUsed } from '@/app/components/patterns/YarnsUsed'
 import { BookmarkableText, BookmarkIcon, BOOKMARK_ELEMENT_ID } from '@/app/components/patterns/BookmarkableText'
+import { DesignerLink } from '@/app/components/patterns/DesignerLink'
 import { ReminderCallout } from '@/app/components/patterns/Reminders'
 import { appliesToSection, findSpan, parseReminders, reminderSpans, remindersForStep } from '@/lib/patterns/reminders'
 import { layoutInstruction } from '@/lib/patterns/instruction-text'
@@ -137,6 +138,9 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
   const [selectedSize, setSelectedSize] = useState<string | null>(null)
   const [showSizePicker, setShowSizePicker] = useState(false)
   const [notesView, setNotesView] = useState(false)
+  const [showTags, setShowTags] = useState(false)
+  // Which way the last step change went, so the new step slides in from there.
+  const [stepFrom, setStepFrom] = useState<'above' | 'below' | null>(null)
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   // Notes are kept per size: the one being knit is the one they're written for.
@@ -293,6 +297,7 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
   const goToStep = useCallback(
     (index: number) => {
       if (index < 0 || index >= flatSteps.length) return
+      setStepFrom(index > currentStepIndex ? 'below' : 'above')
       setCurrentStepIndex(index)
       saveProgress(index)
       // Keep the loaded progress row in step with where you are, so Continue
@@ -311,7 +316,7 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
           : prev
       )
     },
-    [flatSteps, saveProgress]
+    [flatSteps, saveProgress, currentStepIndex]
   )
 
   const enterFollowMode = useCallback(() => {
@@ -378,14 +383,14 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
 
     if (layout.kind === 'plain') {
       const cls = large
-        ? 'text-xl leading-relaxed text-foreground whitespace-pre-wrap'
+        ? 'text-2xl leading-relaxed text-foreground whitespace-pre-wrap'
         : 'text-sm text-foreground whitespace-pre-wrap'
       return <p className={cls}>{words(layout.body)}</p>
     }
 
-    const textCls = large ? 'text-xl leading-relaxed text-foreground' : 'text-sm text-foreground'
+    const textCls = large ? 'text-2xl leading-relaxed text-foreground' : 'text-sm text-foreground'
     const listCls = large
-      ? 'list-decimal list-inside space-y-2 mt-2 text-lg leading-relaxed text-foreground'
+      ? 'list-decimal list-inside space-y-2 mt-2 text-xl leading-relaxed text-foreground'
       : 'list-decimal list-inside space-y-1 mt-1 text-sm text-foreground'
 
     return (
@@ -485,17 +490,18 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
     return () => window.removeEventListener('keydown', onKey)
   }, [placingBookmark])
 
-  // Shown at the bottom of the screen while placing the bookmark, and for a
-  // failed save. Shared by the overview and step-by-step.
-  const bookmarkBar =
+  // Shown while placing the bookmark, and for a failed save. The overview
+  // floats it over the page; step-by-step gives it a row above the controls so
+  // it never covers Previous and Next.
+  const bookmarkBar = (position: string) =>
     placingBookmark || bookmarkError ? (
       <div
         role="status"
-        className="fixed inset-x-4 bottom-6 z-40 mx-auto flex max-w-xl flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl bg-ink px-5 py-3 text-sm text-parchment shadow-xl"
+        className={`flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl bg-ink px-5 py-3 text-sm text-parchment shadow-xl ${position}`}
       >
         {placingBookmark ? (
           <>
-            <BookmarkIcon className="h-4 w-4 shrink-0 text-terracotta-soft" />
+            <BookmarkIcon className="h-4 w-4 shrink-0 text-bookmark-soft" />
             <span className="flex-1">Tap a word in the pattern to put your bookmark there.</span>
             {data?.wip?.bookmark_instruction_id && (
               <button type="button" onClick={removeBookmark} className="text-parchment/70 hover:text-parchment underline-offset-2 hover:underline">
@@ -536,8 +542,8 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
       aria-pressed={placingBookmark}
       className={`inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-sm font-medium transition-colors ${
         placingBookmark
-          ? 'border-terracotta bg-terracotta text-parchment'
-          : 'border-terracotta/40 bg-surface text-terracotta-deep hover:bg-terracotta-soft'
+          ? 'border-bookmark bg-bookmark text-white'
+          : 'border-bookmark/50 bg-surface text-bookmark-deep hover:bg-bookmark-soft'
       } ${className}`}
     >
       <BookmarkIcon className="h-4 w-4" filled={Boolean(data?.wip?.bookmark_instruction_id)} />
@@ -632,6 +638,11 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
     }
     return undefined
   }
+  // Construction and stitch techniques: useful once, clutter after that, so
+  // they wait behind "Show more".
+  const extraTags = [
+    ...new Set([details?.construction_method, ...(details?.stitch_techniques ?? [])].filter((t): t is string => Boolean(t))),
+  ]
   const currentStep = flatSteps[currentStepIndex]
 
   // ─── Size picker screen ───
@@ -709,22 +720,26 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
       (s) => s.instruction.id === instr.id
     ) + 1
 
-    // Fixed-height column: the header rows keep their size, the step card takes
-    // what's left and scrolls inside itself, and the counters + Previous/Next
-    // stay pinned to the bottom so they don't move as step lengths vary.
+    const percent = Math.round(((currentStepIndex + 1) / flatSteps.length) * 100)
+
+    // Fixed-height column: a slim header, then the step between previews of its
+    // neighbours, then the counters and Previous/Next pinned to the bottom. The
+    // step takes all the height that's left and scrolls inside itself, so
+    // nothing moves as step lengths vary.
     // Below lg the sidebar becomes a sticky top bar; Sidebar publishes its
     // height as --app-header-h (0 on desktop) so the column fits beneath it.
     return (
       <div
+        data-step-view
         className="flex flex-col bg-background"
         style={{ height: 'calc(100dvh - var(--app-header-h, 0px))' }}
       >
-        <main className="container mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col px-4 sm:px-6 lg:px-8 pt-8 pb-20">
+        <main className="mx-auto flex min-h-0 w-full max-w-5xl flex-1 flex-col px-4 sm:px-6 lg:px-8 pt-4 pb-4">
           {/* Top bar */}
-          <div className="flex shrink-0 items-center justify-between mb-6">
+          <div className="flex shrink-0 items-center justify-between gap-3 mb-3">
             <button
               onClick={() => setFollowMode(false)}
-              className="inline-flex items-center text-sm text-foreground/60 hover:text-foreground transition-colors"
+              className="inline-flex shrink-0 items-center text-sm text-foreground/60 hover:text-foreground transition-colors"
             >
               <svg className="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
@@ -732,59 +747,61 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
               Overview
             </button>
             <div className="flex min-w-0 items-center gap-2">
+              <p className="hidden truncate text-sm text-foreground/60 sm:block">
+                {pattern.name}
+              </p>
               {selectedSize && (
                 <Badge text={`Size ${selectedSize}`} variant="primary" />
               )}
-              <p className="hidden truncate text-sm text-foreground/50 sm:block">
-                {pattern.name}
-              </p>
               {bookmarkButton('ml-1 shrink-0')}
             </div>
           </div>
-          {bookmarkBar}
 
-          {/* Progress bar */}
-          <div className="shrink-0 mb-8">
-            <div className="flex items-center justify-between mb-2">
-              <p className="text-sm font-medium text-foreground/70">
-                Step {currentStepIndex + 1} of {flatSteps.length}
+          {/* Progress */}
+          <div className="shrink-0 mb-3">
+            <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-sm">
+              <p className="min-w-0 text-foreground/70">
+                <span className="font-semibold text-foreground">{currentStep.sectionName}</span>
+                {' · '}
+                {stepInSection} of {sectionSteps.length}
               </p>
-              <p className="text-sm text-foreground/50">
-                {Math.round(((currentStepIndex + 1) / flatSteps.length) * 100)}%
-              </p>
+              <div className="flex items-baseline gap-4">
+                {bookmarkStep && bookmarkStep.globalIndex !== currentStepIndex && (
+                  <button
+                    type="button"
+                    onClick={goToBookmark}
+                    className="inline-flex items-center gap-1 font-medium text-bookmark hover:text-bookmark-deep"
+                  >
+                    <BookmarkIcon className="h-3.5 w-3.5 self-center" />
+                    Go to bookmark
+                  </button>
+                )}
+                <p className="text-foreground/60">
+                  Step {currentStepIndex + 1} of {flatSteps.length} · {percent}%
+                </p>
+              </div>
             </div>
-            <div className="w-full bg-foreground/10 rounded-full h-2">
+            <div className="w-full bg-foreground/10 rounded-full h-1.5">
               <div
-                className="bg-terracotta h-2 rounded-full transition-all duration-300"
-                style={{ width: `${((currentStepIndex + 1) / flatSteps.length) * 100}%` }}
+                className="bg-terracotta h-1.5 rounded-full transition-all duration-300"
+                style={{ width: `${percent}%` }}
               />
             </div>
           </div>
 
-          {/* Section context */}
-          <div className="shrink-0 text-center mb-4">
-            <p className="text-sm text-foreground/50 uppercase tracking-wide">
-              {currentStep.sectionName}
-            </p>
-            <p className="text-xs text-foreground/40 mt-1">
-              Step {stepInSection} of {sectionSteps.length} in this section
-            </p>
-            {bookmarkStep && bookmarkStep.globalIndex !== currentStepIndex && (
-              <button
-                type="button"
-                onClick={goToBookmark}
-                className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-terracotta hover:text-terracotta-deep"
-              >
-                <BookmarkIcon className="h-3.5 w-3.5" />
-                Go to bookmark · Step {bookmarkStep.globalIndex + 1}
-              </button>
-            )}
-          </div>
+          <StepPreview
+            side="previous"
+            step={flatSteps[currentStepIndex - 1]}
+            text={flatSteps[currentStepIndex - 1] && textForSize(flatSteps[currentStepIndex - 1].instruction)}
+            currentSection={currentStep.sectionName}
+            onClick={() => goToStep(currentStepIndex - 1)}
+          />
 
-          {/* Main instruction card — grows with its content, then scrolls once
-              it would push into the pinned controls. Keyed by step so each
-              new step starts scrolled to the top. */}
-          <Card key={instr.id} className={`min-h-0 overflow-y-auto p-8 mb-6 ${
+          {/* The step in focus. Keyed by step so each new one starts scrolled to
+              the top. */}
+          <Card key={instr.id} className={`relative z-10 my-2 flex min-h-0 flex-1 flex-col overflow-y-auto p-5 shadow-[0_24px_60px_-34px_rgba(28,26,23,0.65)] sm:p-8 ${
+            stepFrom === 'below' ? 'animate-step-in [--step-from:2.5rem]' : stepFrom === 'above' ? 'animate-step-in [--step-from:-2.5rem]' : ''
+          } ${
             instr.is_setup_row
               ? 'border-blue-300 dark:border-blue-800 bg-blue-50/50 dark:bg-blue-950/10'
               : instr.is_decrease_row
@@ -793,86 +810,94 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
               ? 'border-green-300 dark:border-green-800 bg-green-50/50 dark:bg-green-950/10'
               : ''
           }`}>
-            {/* Row/step label */}
-            <div className="flex items-center gap-2 mb-4">
-              {instr.row_start ? (
+            {/* Auto margins centre a short step and give way when a long one scrolls. */}
+            <div className="my-auto w-full">
+              {/* Row/step label */}
+              <div className="flex items-center gap-2 mb-4">
                 <span className="text-lg font-mono font-bold text-terracotta dark:text-terracotta">
-                  {instr.row_start === instr.row_end || !instr.row_end
-                    ? `Row ${instr.row_start}`
-                    : `Rows ${instr.row_start}–${instr.row_end}`}
+                  {stepLabel(instr)}
                 </span>
-              ) : (
-                <span className="text-lg font-mono font-bold text-terracotta dark:text-terracotta">
-                  Step {instr.step_number}
-                </span>
+
+                {/* Flags */}
+                {instr.is_setup_row && <Badge text="setup" variant="info" />}
+                {instr.is_decrease_row && <Badge text="decrease" variant="warning" />}
+                {instr.is_increase_row && <Badge text="increase" variant="success" />}
+              </div>
+
+              {/* Instruction text */}
+              <ReminderCallout
+                reminders={remindersForStep(reminders, currentStep.sectionName, textForSize(instr))}
+                className="mb-5"
+              />
+              {renderInstructionText(textForSize(instr), instr.id, currentStep.sectionName, true)}
+
+              {/* Repeat info */}
+              {instr.is_repeat && instr.repeat_count && (
+                <div className="mt-4 p-3 bg-terracotta-soft dark:bg-terracotta-deep/20 rounded-lg">
+                  <p className="text-sm font-medium text-terracotta-deep dark:text-terracotta">
+                    Repeat {instr.repeat_count}
+                  </p>
+                </div>
               )}
 
-              {/* Flags */}
-              {instr.is_setup_row && <Badge text="setup" variant="info" />}
-              {instr.is_decrease_row && <Badge text="decrease" variant="warning" />}
-              {instr.is_increase_row && <Badge text="increase" variant="success" />}
-            </div>
-
-            {/* Instruction text */}
-            <ReminderCallout
-              reminders={remindersForStep(reminders, currentStep.sectionName, textForSize(instr))}
-              className="mb-5"
-            />
-            {renderInstructionText(textForSize(instr), instr.id, currentStep.sectionName, true)}
-
-            {/* Repeat info */}
-            {instr.is_repeat && instr.repeat_count && (
-              <div className="mt-4 p-3 bg-terracotta-soft dark:bg-terracotta-deep/20 rounded-lg">
-                <p className="text-sm font-medium text-terracotta-deep dark:text-terracotta">
-                  Repeat {instr.repeat_count}
-                </p>
-              </div>
-            )}
-
-            {/* Notes */}
-            {instr.notes && (
-              <div className="mt-4 p-3 bg-foreground/5 rounded-lg">
-                <p className="text-sm text-foreground/70 italic">{instr.notes}</p>
-              </div>
-            )}
-
-            {/* The knitter's own notes: this step's, then its section's */}
-            {noteFor(instr.id, { className: 'mt-4', addLabel: 'Add a note to this step' })}
-            {patternNotes.mine(partsByTarget.get(currentStep.sectionId)?.key ?? '') && (
-              <div className="mt-3">
-                <p className="text-xs font-semibold text-foreground/50 uppercase tracking-wide mb-1">
-                  {currentStep.sectionName} note
-                </p>
-                {noteFor(currentStep.sectionId)}
-              </div>
-            )}
-
-            {/* Size variations — only show when no size is selected */}
-            {!selectedSize && instr.size_variations && Object.keys(instr.size_variations).length > 0 && (
-              <div className="mt-4 border-t border-foreground/10 pt-4">
-                <p className="text-xs font-semibold text-foreground/50 uppercase tracking-wide mb-2">
-                  Size variations
-                </p>
-                <div className="space-y-1">
-                  {Object.entries(instr.size_variations).map(([size, text]) => (
-                    <p key={size} className="text-sm text-foreground/70">
-                      <span className="font-medium">{size}:</span> {text}
-                    </p>
-                  ))}
+              {/* Notes */}
+              {instr.notes && (
+                <div className="mt-4 p-3 bg-foreground/5 rounded-lg">
+                  <p className="text-sm text-foreground/70 italic">{instr.notes}</p>
                 </div>
-              </div>
-            )}
+              )}
+
+              {/* The knitter's own notes: this step's, then its section's */}
+              {noteFor(instr.id, { className: 'mt-4', addLabel: 'Add a note to this step' })}
+              {patternNotes.mine(partsByTarget.get(currentStep.sectionId)?.key ?? '') && (
+                <div className="mt-3">
+                  <p className="text-xs font-semibold text-foreground/50 uppercase tracking-wide mb-1">
+                    {currentStep.sectionName} note
+                  </p>
+                  {noteFor(currentStep.sectionId)}
+                </div>
+              )}
+
+              {/* Size variations — only show when no size is selected */}
+              {!selectedSize && instr.size_variations && Object.keys(instr.size_variations).length > 0 && (
+                <div className="mt-4 border-t border-foreground/10 pt-4">
+                  <p className="text-xs font-semibold text-foreground/50 uppercase tracking-wide mb-2">
+                    Size variations
+                  </p>
+                  <div className="space-y-1">
+                    {Object.entries(instr.size_variations).map(([size, text]) => (
+                      <p key={size} className="text-sm text-foreground/70">
+                        <span className="font-medium">{size}:</span> {text}
+                      </p>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
           </Card>
 
-          {/* Pinned controls. mt-auto holds them at the bottom when the card is
-              short; pb-20 on <main> keeps them clear of the floating feedback
-              button. Counters stay within thumb's reach of the step buttons. */}
-          <div className="mt-auto shrink-0">
-            <StitchCounters patternId={id} variant="compact" className="mb-6" />
+          <StepPreview
+            side="next"
+            step={flatSteps[currentStepIndex + 1]}
+            text={flatSteps[currentStepIndex + 1] && textForSize(flatSteps[currentStepIndex + 1].instruction)}
+            currentSection={currentStep.sectionName}
+            onClick={() => goToStep(currentStepIndex + 1)}
+          />
 
+          {/* Pinned controls. Counters sit between the step buttons where there
+              is room, and in their own row above them on a phone. */}
+          <div className="mt-3 shrink-0">
+            {bookmarkBar('mb-3')}
             {/* Navigation */}
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-3 sm:flex-nowrap sm:gap-5">
+              {/* Placing a bookmark on a phone needs the space for the step. */}
+              <StitchCounters
+                patternId={id}
+                variant="compact"
+                className={`order-first w-full min-w-0 sm:order-1 sm:w-auto ${placingBookmark ? 'max-sm:hidden' : ''}`}
+              />
               <Button
+                className="shrink-0"
                 variant="outline"
                 size="lg"
                 onClick={() => goToStep(currentStepIndex - 1)}
@@ -885,6 +910,7 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
               </Button>
 
               <Button
+                className="shrink-0 sm:order-2"
                 variant="primary"
                 size="lg"
                 onClick={() => goToStep(currentStepIndex + 1)}
@@ -906,7 +932,7 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
   return (
     <div className="min-h-screen bg-background">
       <main className="container mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-12">
-        {bookmarkBar}
+        {bookmarkBar('fixed inset-x-4 bottom-6 z-40 mx-auto max-w-xl')}
 
         {/* Top bar: back on the left, Delete alone in the top-right corner,
             away from the buttons you use while knitting. */}
@@ -941,7 +967,7 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
               <h1 className="font-display text-5xl tracking-tight text-ink mb-2">{pattern.name}</h1>
               <div className="flex flex-wrap items-center gap-3">
                 {pattern.designer && (
-                  <p className="text-foreground/70">by {pattern.designer}</p>
+                  <p className="text-foreground/70">by <DesignerLink designer={pattern.designer} /></p>
                 )}
                 {pattern.difficulty && (
                   <Badge
@@ -952,14 +978,22 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
                 {pattern.pattern_type && (
                   <Badge text={pattern.pattern_type} variant="secondary" />
                 )}
-                {details?.construction_method && (
-                  <Badge text={details.construction_method} variant="secondary" />
+                {extraTags.length > 0 && (
+                  <button
+                    type="button"
+                    aria-expanded={showTags}
+                    aria-controls="pattern-tags"
+                    onClick={() => setShowTags((v) => !v)}
+                    className="rounded-full px-2 py-1 text-xs font-medium text-ink-muted underline decoration-current/30 underline-offset-4 hover:text-ink"
+                  >
+                    {showTags ? 'Show less' : `Show more (${extraTags.length})`}
+                  </button>
                 )}
               </div>
-              {details?.stitch_techniques && details.stitch_techniques.length > 0 && (
-                <div className="flex flex-wrap gap-2 mt-3">
-                  {details.stitch_techniques.map((t) => (
-                    <Badge key={t} text={t} variant="primary" />
+              {showTags && (
+                <div id="pattern-tags" className="mt-3 flex flex-wrap gap-2">
+                  {extraTags.map((t) => (
+                    <Badge key={t} text={t} variant="primary" className="max-w-full whitespace-normal" />
                   ))}
                 </div>
               )}
@@ -999,7 +1033,7 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
                     <button
                       type="button"
                       onClick={goToBookmark}
-                      className="inline-flex items-center gap-1 text-sm font-medium text-terracotta hover:text-terracotta-deep"
+                      className="inline-flex items-center gap-1 text-sm font-medium text-bookmark hover:text-bookmark-deep"
                     >
                       <BookmarkIcon className="h-4 w-4" />
                       Go to bookmark · {bookmarkStep.sectionName}, step {bookmarkStep.globalIndex + 1}
@@ -1482,6 +1516,59 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
         )}
       </main>
     </div>
+  )
+}
+
+/** "Row 3", "Rows 3–8", or "Step 2" when the pattern gives no row number. */
+function stepLabel(instr: Instruction): string {
+  if (!instr.row_start) return `Step ${instr.step_number}`
+  return instr.row_start === instr.row_end || !instr.row_end
+    ? `Row ${instr.row_start}`
+    : `Rows ${instr.row_start}–${instr.row_end}`
+}
+
+/**
+ * The step before or after the one in focus, faded, so you can see what's
+ * coming without leaving your place. Tapping it goes there. With no such step
+ * it holds the space, so the focused card doesn't jump at either end.
+ */
+function StepPreview({
+  side,
+  step,
+  text,
+  currentSection,
+  onClick,
+}: {
+  side: 'previous' | 'next'
+  step?: FlatStep
+  text?: string
+  currentSection: string
+  onClick: () => void
+}) {
+  const box =
+    'mx-3 block h-20 shrink-0 overflow-hidden rounded-2xl px-5 py-3 text-left sm:mx-8 sm:h-24 [@media(max-height:760px)]:h-14 [@media(max-height:760px)]:py-2 [@media(max-height:560px)]:hidden'
+  if (!step) {
+    return (
+      <div className={`${box} flex items-center justify-center border border-dashed border-line-strong text-sm text-foreground/50`}>
+        {side === 'previous' ? 'Start of the pattern' : 'That’s the last step'}
+      </div>
+    )
+  }
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={`${side === 'previous' ? 'Previous' : 'Next'}: ${step.sectionName}, ${stepLabel(step.instruction)}`}
+      className={`${box} border border-line bg-surface opacity-55 transition-opacity hover:opacity-90 focus:outline-none focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-terracotta`}
+    >
+      <span className="block truncate font-mono text-xs font-bold text-terracotta">
+        {step.sectionName !== currentSection && `${step.sectionName} · `}
+        {stepLabel(step.instruction)}
+      </span>
+      <span className="mt-0.5 line-clamp-2 text-base leading-snug text-foreground [@media(max-height:760px)]:line-clamp-1">
+        {text}
+      </span>
+    </button>
   )
 }
 
