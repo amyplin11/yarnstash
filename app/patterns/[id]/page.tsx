@@ -17,6 +17,7 @@ import { NotesDigest } from '@/app/components/patterns/NotesDigest'
 import { YarnsUsed } from '@/app/components/patterns/YarnsUsed'
 import { BookmarkableText, BookmarkIcon, BOOKMARK_ELEMENT_ID } from '@/app/components/patterns/BookmarkableText'
 import { DesignerLink } from '@/app/components/patterns/DesignerLink'
+import { StepProgress } from '@/app/components/patterns/StepProgress'
 import { ReminderCallout } from '@/app/components/patterns/Reminders'
 import { appliesToSection, findSpan, parseReminders, reminderSpans, remindersForStep } from '@/lib/patterns/reminders'
 import { layoutInstruction } from '@/lib/patterns/instruction-text'
@@ -729,10 +730,10 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
     return (
       <div
         data-step-view
-        className="flex flex-col bg-background"
+        className="relative flex flex-col bg-background"
         style={{ height: 'calc(100dvh - var(--app-header-h, 0px))' }}
       >
-        <main className="mx-auto flex min-h-0 w-full max-w-5xl flex-1 flex-col px-4 sm:px-6 lg:px-8 pt-4 pb-4">
+        <main className="mx-auto flex min-h-0 w-full max-w-5xl flex-1 flex-col px-4 sm:px-6 lg:pl-24 lg:pr-8 pt-4 pb-4">
           {/* Top bar */}
           <div className="flex shrink-0 items-center justify-between gap-3 mb-3">
             <button
@@ -779,8 +780,15 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
           </div>
 
           {/* The steps, with progress marked down their left side. */}
-          <div className="flex min-h-0 flex-1 gap-2 sm:gap-4">
-            <StepProgress index={currentStepIndex} total={flatSteps.length} />
+          <div className="flex min-h-0 flex-1 gap-1 sm:gap-2">
+            {/* Flush with the screen's edge: beside the cards on a phone, the
+                full height of the view on wide screens. */}
+            <StepProgress
+              steps={flatSteps.map((s) => ({ section: s.sectionName, text: textForSize(s.instruction) }))}
+              index={currentStepIndex}
+              onGo={goToStep}
+              className="z-20 -ml-4 w-14 shrink-0 sm:-ml-6 sm:w-20 lg:absolute lg:inset-y-4 lg:left-0 lg:ml-0"
+            />
             <div className="flex min-w-0 flex-1 flex-col">
               <StepPreview
                 side="previous"
@@ -1527,46 +1535,6 @@ function stepLabel(instr: Instruction): string {
   return instr.row_start === instr.row_end || !instr.row_end
     ? `Row ${instr.row_start}`
     : `Rows ${instr.row_start}–${instr.row_end}`
-}
-
-/** Past this many steps a dash stands for several, so they stay apart. */
-const MAX_PROGRESS_DASHES = 40
-
-/**
- * How far through the pattern you are: a column of dashes, one per step, with
- * the count sitting where you are and the finished steps above it.
- */
-function StepProgress({ index, total }: { index: number; total: number }) {
-  const slots = Math.min(total, MAX_PROGRESS_DASHES)
-  const here = total > 1 ? Math.round((index / (total - 1)) * (slots - 1)) : 0
-  const percent = Math.round(((index + 1) / total) * 100)
-  return (
-    <div
-      role="progressbar"
-      aria-label="Pattern progress"
-      aria-valuemin={1}
-      aria-valuemax={total}
-      aria-valuenow={index + 1}
-      aria-valuetext={`Step ${index + 1} of ${total}, ${percent}%`}
-      className="flex w-11 shrink-0 flex-col justify-between py-1 sm:w-14"
-    >
-      {Array.from({ length: slots }, (_, i) =>
-        i === here ? (
-          <div key="here" className="my-1 shrink-0 leading-tight tabular-nums">
-            <p className="text-[0.6875rem] text-ink-muted">Step</p>
-            <p className="font-display text-2xl leading-none text-terracotta sm:text-3xl">{index + 1}</p>
-            <p className="mt-0.5 text-xs text-ink-muted">of {total}</p>
-            <p className="text-xs font-medium text-ink-muted">{percent}%</p>
-          </div>
-        ) : (
-          <span
-            key={i}
-            className={`h-[3px] w-4 shrink rounded-full ${i < here ? 'bg-terracotta' : 'bg-line-strong'}`}
-          />
-        )
-      )}
-    </div>
-  )
 }
 
 /**
