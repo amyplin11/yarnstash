@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState } from 'react'
 import { BookmarkIcon } from './BookmarkableText'
 
 export interface ProgressStep {
@@ -26,7 +26,6 @@ export function StepProgress({
   index,
   onGo,
   bookmarkIndex = null,
-  actions,
   className = '',
 }: {
   steps: ProgressStep[]
@@ -34,8 +33,6 @@ export function StepProgress({
   onGo: (index: number) => void
   /** The bookmarked step, which gets a ribbon on its mark. */
   bookmarkIndex?: number | null
-  /** Controls under the count. Wide screens only: a phone has no room. */
-  actions?: ReactNode
   className?: string
 }) {
   const [pointer, setPointer] = useState<{ y: number; height: number; touch: boolean } | null>(null)
@@ -81,7 +78,9 @@ export function StepProgress({
   const preview = pointed === null ? null : describe(pointed)
 
   return (
-    <div className={`relative select-none ${className}`}>
+    // Only the marks take the pointer, so the column's empty width doesn't
+    // cover what sits beside them.
+    <div className={`pointer-events-none relative select-none ${className}`}>
       <div
         role="slider"
         tabIndex={0}
@@ -105,7 +104,7 @@ export function StepProgress({
           e.preventDefault()
           onGo(index + delta)
         }}
-        className="absolute inset-y-0 left-0 w-9 cursor-pointer touch-none rounded-r-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-terracotta"
+        className="absolute inset-y-0 left-0 pointer-events-auto w-9 cursor-pointer touch-none rounded-r-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-terracotta"
       >
         {steps.map((_, i) => {
           if (i % every !== 0 && i !== index && i !== pointed) return null
@@ -137,8 +136,9 @@ export function StepProgress({
       </div>
 
       <div
-        className={`pointer-events-none absolute left-5.5 -translate-y-1/2 leading-tight tabular-nums transition-opacity [--above:1.25rem] [--below:1.25rem] lg:left-11 lg:-translate-y-[1.05rem] lg:whitespace-nowrap lg:[--above:1.05rem] lg:[--below:5rem] ${pointer ? 'opacity-0' : ''}`}
-        // Held off both ends so nothing here runs out of the column.
+        className={`pointer-events-none absolute left-5.5 -translate-y-1/2 leading-tight tabular-nums transition-opacity [--above:1.25rem] [--below:1.25rem] lg:left-11 lg:-translate-y-[1.05rem] lg:whitespace-nowrap lg:[--above:4.5rem] lg:[--below:1.75rem] 2xl:[--above:3.25rem] ${pointer ? 'opacity-0' : ''}`}
+        // Held off the bottom, and off the top where step-by-step keeps the
+        // bookmark buttons on wide screens.
         style={{ top: `clamp(var(--above), ${place(index)}, calc(100% - var(--below)))` }}
       >
         {/* A phone has room only for the bare numbers. */}
@@ -150,7 +150,6 @@ export function StepProgress({
           <span className="hidden lg:inline">of {total} · </span>
           {percent}%
         </p>
-        {actions && <div className="pointer-events-auto mt-2 hidden flex-col items-start gap-1.5 lg:flex">{actions}</div>}
       </div>
 
       {preview && pointed !== null && (
@@ -161,7 +160,7 @@ export function StepProgress({
             onGo(pointed)
             setPointer(null)
           }}
-          className={`absolute left-6 z-30 flex max-w-[16rem] -translate-y-1/2 items-baseline gap-2 whitespace-nowrap rounded-full border border-line bg-surface px-3.5 py-1.5 text-sm shadow-[0_12px_30px_-14px_rgba(28,26,23,0.55)] lg:left-11 lg:max-w-sm ${pointer?.touch ? '' : 'pointer-events-none'}`}
+          className={`absolute left-6 z-30 flex max-w-[16rem] -translate-y-1/2 items-baseline gap-2 whitespace-nowrap rounded-full border border-line bg-surface px-3.5 py-1.5 text-sm shadow-[0_12px_30px_-14px_rgba(28,26,23,0.55)] lg:left-11 lg:max-w-sm ${pointer?.touch ? 'pointer-events-auto' : ''}`}
           style={{ top: `clamp(1.25rem, ${place(pointed)}, calc(100% - 1.25rem))` }}
         >
           <span className="min-w-0 truncate font-semibold text-ink">{preview.section}</span>
