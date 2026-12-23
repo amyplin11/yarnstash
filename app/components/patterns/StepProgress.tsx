@@ -103,7 +103,7 @@ export function StepProgress({
               key={i}
               aria-hidden="true"
               className={`absolute left-0 h-0.5 w-2 origin-left rounded-r-full transition-transform duration-150 ease-out motion-reduce:transition-none lg:w-3 ${
-                i === pointed ? 'bg-terracotta-deep' : i <= index ? 'bg-terracotta' : 'bg-ink/25'
+                i === pointed ? 'bg-ink' : i <= index ? 'bg-terracotta' : 'bg-ink/25'
               }`}
               style={{
                 top: place(i),
