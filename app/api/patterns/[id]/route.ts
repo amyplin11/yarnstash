@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getRequestUser } from '@/lib/auth/require-user'
 import { storagePathForPattern } from '@/lib/patterns/storage-path'
+import { createAdminClient } from '@/lib/supabase/admin'
+import { removePatternImages } from '@/lib/patterns/pattern-images'
 
 export async function GET(
   _request: NextRequest,
@@ -152,6 +154,16 @@ export async function DELETE(
           removeError ?? 'no object removed'
         )
       }
+    }
+
+    // Then the images extracted from it, also after the row for the same
+    // reason. They were written with the service-role client, so remove them
+    // with it too rather than depending on the bucket's delete policy. The
+    // pattern is already gone, so a failure here is logged, not returned.
+    try {
+      await removePatternImages(createAdminClient(), userId, pattern.id)
+    } catch (error) {
+      console.error(`Pattern ${id} deleted but its images were not removed:`, error)
     }
 
     return NextResponse.json({ success: true })
