@@ -116,16 +116,11 @@ export function StepProgress({
 
       <div
         aria-hidden="true"
-        className={`pointer-events-none absolute left-5.5 -translate-y-1/2 leading-tight tabular-nums transition-opacity [--edge:1.25rem] lg:left-9 lg:w-24 lg:[--edge:2.25rem] 2xl:w-44 ${pointer ? 'opacity-0' : ''}`}
+        className={`pointer-events-none absolute left-5.5 -translate-y-1/2 leading-tight tabular-nums transition-opacity [--edge:1.25rem] lg:left-9 lg:whitespace-nowrap ${pointer ? 'opacity-0' : ''}`}
         // Held off both ends so the count never runs out of the column.
         style={{ top: `clamp(var(--edge), ${place(index)}, calc(100% - var(--edge)))` }}
       >
-        {/* A phone has room only for the bare numbers; the step card carries
-            the section there. */}
-        <p className="mb-0.5 hidden text-xs text-ink-muted lg:block">
-          <span className="font-semibold text-ink">{here.section}</span>{' '}
-          <span className="whitespace-nowrap">{here.position}</span>
-        </p>
+        {/* A phone has room only for the bare numbers. */}
         <p className="text-xs font-semibold text-terracotta lg:text-sm">
           <span className="lg:hidden">{index + 1}/{total}</span>
           <span className="hidden lg:inline">Step {index + 1}</span>

@@ -746,7 +746,7 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
         className="relative flex flex-col bg-background"
         style={{ height: 'calc(100dvh - var(--app-header-h, 0px))' }}
       >
-        <main className="mx-auto flex min-h-0 w-full max-w-5xl flex-1 flex-col px-4 sm:px-6 lg:pl-34 lg:pr-8 pt-4 pb-4">
+        <main className="mx-auto flex min-h-0 w-full max-w-5xl flex-1 flex-col px-4 sm:px-6 lg:pl-[7.5rem] lg:pr-8 pt-4 pb-4">
           {/* Top bar */}
           <div className="flex shrink-0 items-center justify-between gap-3 mb-3">
             <button
@@ -781,7 +781,7 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
               steps={flatSteps.map((s) => ({ section: s.sectionName }))}
               index={currentStepIndex}
               onGo={goToStep}
-              className="z-20 -ml-4 w-14 shrink-0 sm:-ml-6 sm:w-16 lg:absolute lg:inset-y-4 lg:left-0 lg:ml-0 lg:w-32"
+              className="z-20 -ml-4 w-14 shrink-0 sm:-ml-6 sm:w-16 lg:absolute lg:inset-y-4 lg:left-0 lg:ml-0 lg:w-28"
             />
             <div className="flex min-w-0 flex-1 flex-col">
               <StepPreview
@@ -807,16 +807,18 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
               }`}>
                 {/* Auto margins centre a short step and give way when a long one scrolls. */}
                 <div className="my-auto w-full">
-                  {/* Row/step label */}
-                  <div className="flex items-center gap-2 mb-4">
-                    <span className="text-lg font-mono font-bold text-terracotta dark:text-terracotta">
-                      {stepLabel(instr)}
+                  {/* Section, then where in it: "Body  Step 2 of 5", or the pattern's own
+                      row numbers with the count after them. */}
+                  <div className="mb-4 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                    <h2 className="font-display text-2xl tracking-tight text-ink">{currentStep.sectionName}</h2>
+                    <span className="font-mono text-lg font-bold text-terracotta">
+                      {instr.row_start ? stepLabel(instr) : `Step ${stepInSection} of ${sectionSteps.length}`}
                     </span>
-
-                    {/* On wide screens this is beside the progress marks. */}
-                    <span className="min-w-0 truncate text-sm text-ink-muted lg:hidden">
-                      {currentStep.sectionName} · {stepInSection} of {sectionSteps.length}
-                    </span>
+                    {instr.row_start && (
+                      <span className="text-sm text-ink-muted">
+                        {stepInSection} of {sectionSteps.length}
+                      </span>
+                    )}
 
                     {/* Flags */}
                     {instr.is_setup_row && <Badge text="setup" variant="info" />}
