@@ -934,127 +934,76 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
       <main className="container mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-12">
         {bookmarkBar('fixed inset-x-4 bottom-6 z-40 mx-auto max-w-xl')}
 
-        {/* Top bar: back on the left, Delete alone in the top-right corner,
-            away from the buttons you use while knitting. */}
-        <div className="mb-6 flex items-center justify-between gap-4">
-          <Link
-            href="/patterns"
-            className="inline-flex items-center text-sm text-foreground/60 hover:text-foreground transition-colors"
-          >
-            <svg className="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-            </svg>
-            All Patterns
-          </Link>
-          <button
-            type="button"
-            onClick={handleDelete}
-            disabled={deleting}
-            aria-label={`Delete ${pattern.name}`}
-            className="inline-flex items-center gap-1.5 rounded-full border border-red-300 bg-surface px-4 py-1.5 text-sm font-medium text-red-700 transition-colors hover:border-red-600 hover:bg-red-600 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-            </svg>
-            {deleting ? 'Deleting…' : 'Delete pattern'}
-          </button>
-        </div>
-
-        {/* Header */}
-        <div className="mb-8">
-          <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between lg:gap-8">
-            <div className="min-w-0">
-              <h1 className="font-display text-5xl tracking-tight text-ink mb-2">{pattern.name}</h1>
-              <div className="flex flex-wrap items-center gap-3">
-                {pattern.designer && (
-                  <p className="text-foreground/70">by <DesignerLink designer={pattern.designer} /></p>
-                )}
-                {pattern.difficulty && (
-                  <Badge
-                    text={pattern.difficulty}
-                    variant={difficultyVariant[pattern.difficulty] || 'secondary'}
-                  />
-                )}
-                {pattern.pattern_type && (
-                  <Badge text={pattern.pattern_type} variant="secondary" />
-                )}
-                {extraTags.length > 0 && (
-                  <button
-                    type="button"
-                    aria-expanded={showTags}
-                    aria-controls="pattern-tags"
-                    onClick={() => setShowTags((v) => !v)}
-                    className="rounded-full px-2 py-1 text-xs font-medium text-ink-muted underline decoration-current/30 underline-offset-4 hover:text-ink"
-                  >
-                    {showTags ? 'Show less' : `Show more (${extraTags.length})`}
-                  </button>
-                )}
-              </div>
-              {showTags && (
-                <div id="pattern-tags" className="mt-3 flex flex-wrap gap-2">
-                  {extraTags.map((t) => (
-                    <Badge key={t} text={t} variant="primary" className="max-w-full whitespace-normal" />
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* The way into step-by-step. Every visit lands on this overview,
-                so Continue / Start is the one obvious next move from it. */}
-            {(() => {
-              const savedStep = data.wip?.current_instruction_id
-                ? flatSteps.find((s) => s.instruction.id === data.wip!.current_instruction_id)
-                : undefined
-              return (
-                <div className="flex shrink-0 flex-col gap-2 lg:items-end">
-                  <div className="flex items-center gap-3">
+        {/* Narrow screens stack everything in one column, ordered title →
+            start/continue → photo → size → notes & counters → the rest: both
+            columns are display:contents there so their children can be
+            interleaved with order. Wide screens are a two-column grid with the
+            aside on the right, starting level with the title. */}
+        <div className="flex flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-8 lg:items-start">
+          {/* What you reach for while reading the pattern: start or continue,
+              notes and counters. On wide screens it stays in view while the
+              pattern scrolls, scrolling inside itself when taller than the
+              window; the padding keeps card shadows from being clipped. */}
+          <aside className="contents lg:block lg:order-last lg:sticky lg:top-4 lg:-m-4 lg:max-h-[calc(100dvh-2rem)] lg:space-y-6 lg:overflow-y-auto lg:p-4">
+            <div className="-order-4 mb-8 flex flex-col gap-4 lg:mb-6">
+              <button
+                type="button"
+                onClick={handleDelete}
+                disabled={deleting}
+                aria-label={`Delete ${pattern.name}`}
+                className="order-last self-start lg:order-first lg:self-end inline-flex items-center gap-1.5 rounded-full border border-red-300 bg-surface px-4 py-1.5 text-sm font-medium text-red-700 transition-colors hover:border-red-600 hover:bg-red-600 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                </svg>
+                {deleting ? 'Deleting…' : 'Delete pattern'}
+              </button>
+              {/* The way into step-by-step. Every visit lands on this overview,
+                  so Continue / Start is the one obvious next move from it. */}
+              {(() => {
+                const savedStep = data.wip?.current_instruction_id
+                  ? flatSteps.find((s) => s.instruction.id === data.wip!.current_instruction_id)
+                  : undefined
+                return (
+                  <div className="flex flex-col gap-2">
+                    <div className="flex items-center gap-3">
+                      {flatSteps.length > 0 && (
+                        <Button variant="primary" size="lg" onClick={enterFollowMode} className="w-full whitespace-nowrap">
+                          {savedStep ? 'Continue knitting' : 'Start knitting'}
+                          <span aria-hidden="true">→</span>
+                        </Button>
+                      )}
+                    </div>
                     {flatSteps.length > 0 && (
-                      <Button variant="primary" size="lg" onClick={enterFollowMode} className="w-full whitespace-nowrap lg:w-auto">
-                        {savedStep ? 'Continue knitting' : 'Start knitting'}
-                        <span aria-hidden="true">→</span>
-                      </Button>
+                      <p className="text-sm text-foreground/60">
+                        {savedStep ? (
+                          <>
+                            {savedStep.sectionName} · Step {savedStep.globalIndex + 1} of {flatSteps.length}
+                            {data.wip?.last_worked_at && (
+                              <> · last worked {new Date(data.wip.last_worked_at).toLocaleDateString()}</>
+                            )}
+                          </>
+                        ) : (
+                          <>{flatSteps.length} steps · starting adds it to Current Projects</>
+                        )}
+                      </p>
+                    )}
+                    {bookmarkStep && (
+                      <button
+                        type="button"
+                        onClick={goToBookmark}
+                        className="inline-flex items-center gap-1 text-sm font-medium text-bookmark hover:text-bookmark-deep"
+                      >
+                        <BookmarkIcon className="h-4 w-4" />
+                        Go to bookmark · {bookmarkStep.sectionName}, step {bookmarkStep.globalIndex + 1}
+                      </button>
                     )}
                   </div>
-                  {flatSteps.length > 0 && (
-                    <p className="text-sm text-foreground/60 lg:text-right">
-                      {savedStep ? (
-                        <>
-                          {savedStep.sectionName} · Step {savedStep.globalIndex + 1} of {flatSteps.length}
-                          {data.wip?.last_worked_at && (
-                            <> · last worked {new Date(data.wip.last_worked_at).toLocaleDateString()}</>
-                          )}
-                        </>
-                      ) : (
-                        <>{flatSteps.length} steps · starting adds it to Current Projects</>
-                      )}
-                    </p>
-                  )}
-                  {bookmarkStep && (
-                    <button
-                      type="button"
-                      onClick={goToBookmark}
-                      className="inline-flex items-center gap-1 text-sm font-medium text-bookmark hover:text-bookmark-deep"
-                    >
-                      <BookmarkIcon className="h-4 w-4" />
-                      Go to bookmark · {bookmarkStep.sectionName}, step {bookmarkStep.globalIndex + 1}
-                    </button>
-                  )}
-                </div>
-              )
-            })()}
-          </div>
-        </div>
+                )
+              })()}
+            </div>
 
-        {/* Narrow screens stack everything in one column, ordered photo → size →
-            notes & counters → the rest: the main column is display:contents
-            there so its children and the aside can be interleaved with order.
-            Wide screens are a two-column grid with the aside on the right. */}
-        <div className="flex flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-8 lg:items-start">
-          {/* Notes: the whole-pattern note, and the way into every note. On wide
-              screens this is a right-hand column that stays in view while the
-              pattern scrolls; on narrow ones it sits above the content. */}
-          <aside className="-order-1 mb-8 space-y-6 lg:order-last lg:sticky lg:top-8">
-            <Card className="p-5">
+            <Card className="-order-1 mb-6 p-5 lg:mb-6">
               <div className="flex items-center justify-between gap-3 mb-3">
                 <h3 className="text-sm font-semibold text-foreground/60 uppercase tracking-wide">
                   Your notes{selectedSize ? ` · Size ${selectedSize}` : ''}
@@ -1099,10 +1048,66 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
             </Card>
 
             {/* Counters live beside the pattern so they stay in reach. */}
-            <StitchCounters patternId={id} />
+            <StitchCounters patternId={id} className="-order-1 mb-8 lg:mb-0" />
           </aside>
 
           <div className="contents lg:block lg:min-w-0">
+            <div className="-order-5">
+              <div className="mb-6">
+                <Link
+                  href="/patterns"
+                  className="inline-flex items-center text-sm text-foreground/60 hover:text-foreground transition-colors"
+                >
+                  <svg className="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+                  </svg>
+                  All Patterns
+                </Link>
+              </div>
+
+              {/* Header */}
+              <div className="mb-8">
+                <div>
+                  <div className="min-w-0">
+                    <h1 className="font-display text-5xl tracking-tight text-ink mb-2">{pattern.name}</h1>
+                    <div className="flex flex-wrap items-center gap-3">
+                      {pattern.designer && (
+                        <p className="text-foreground/70">by <DesignerLink designer={pattern.designer} /></p>
+                      )}
+                      {pattern.difficulty && (
+                        <Badge
+                          text={pattern.difficulty}
+                          variant={difficultyVariant[pattern.difficulty] || 'secondary'}
+                        />
+                      )}
+                      {pattern.pattern_type && (
+                        <Badge text={pattern.pattern_type} variant="secondary" />
+                      )}
+                      {extraTags.length > 0 && (
+                        <button
+                          type="button"
+                          aria-expanded={showTags}
+                          aria-controls="pattern-tags"
+                          onClick={() => setShowTags((v) => !v)}
+                          className="rounded-full px-2 py-1 text-xs font-medium text-ink-muted underline decoration-current/30 underline-offset-4 hover:text-ink"
+                        >
+                          {showTags ? 'Show less' : `Show more (${extraTags.length})`}
+                        </button>
+                      )}
+                    </div>
+                    {showTags && (
+                      <div id="pattern-tags" className="mt-3 flex flex-wrap gap-2">
+                        {extraTags.map((t) => (
+                          <Badge key={t} text={t} variant="primary" className="max-w-full whitespace-normal" />
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                </div>
+              </div>
+            </div>
+
             {/* The finished piece, from the PDF's main photo. Nothing renders
                 when the PDF has none. */}
             <PatternCover
