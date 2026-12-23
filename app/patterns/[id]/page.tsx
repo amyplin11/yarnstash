@@ -945,19 +945,7 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
               pattern scrolls, scrolling inside itself when taller than the
               window; the padding keeps card shadows from being clipped. */}
           <aside className="contents lg:block lg:order-last lg:sticky lg:top-4 lg:-m-4 lg:max-h-[calc(100dvh-2rem)] lg:space-y-6 lg:overflow-y-auto lg:p-4">
-            <div className="-order-4 mb-8 flex flex-col gap-4 lg:mb-6">
-              <button
-                type="button"
-                onClick={handleDelete}
-                disabled={deleting}
-                aria-label={`Delete ${pattern.name}`}
-                className="order-last self-start lg:order-first lg:self-end inline-flex items-center gap-1.5 rounded-full border border-red-300 bg-surface px-4 py-1.5 text-sm font-medium text-red-700 transition-colors hover:border-red-600 hover:bg-red-600 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                </svg>
-                {deleting ? 'Deleting…' : 'Delete pattern'}
-              </button>
+            <div className="-order-4 mb-8 lg:mb-6">
               {/* The way into step-by-step. Every visit lands on this overview,
                   so Continue / Start is the one obvious next move from it. */}
               {(() => {
@@ -1069,7 +1057,21 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
               <div className="mb-8">
                 <div>
                   <div className="min-w-0">
-                    <h1 className="font-display text-5xl tracking-tight text-ink mb-2">{pattern.name}</h1>
+                    <div className="mb-2 flex items-start gap-2">
+                      <h1 className="min-w-0 font-display text-5xl tracking-tight text-ink">{pattern.name}</h1>
+                      <button
+                        type="button"
+                        onClick={handleDelete}
+                        disabled={deleting}
+                        aria-label={deleting ? `Deleting ${pattern.name}` : `Delete ${pattern.name}`}
+                        title="Delete pattern"
+                        className="mt-1.5 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-red-50 hover:text-red-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500 disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        <svg className={`h-5 w-5 ${deleting ? 'animate-pulse' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                        </svg>
+                      </button>
+                    </div>
                     <div className="flex flex-wrap items-center gap-3">
                       {pattern.designer && (
                         <p className="text-foreground/70">by <DesignerLink designer={pattern.designer} /></p>
