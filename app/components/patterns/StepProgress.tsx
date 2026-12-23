@@ -1,6 +1,7 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
+import { BookmarkIcon } from './BookmarkableText'
 
 export interface ProgressStep {
   section: string
@@ -24,11 +25,17 @@ export function StepProgress({
   steps,
   index,
   onGo,
+  bookmarkIndex = null,
+  actions,
   className = '',
 }: {
   steps: ProgressStep[]
   index: number
   onGo: (index: number) => void
+  /** The bookmarked step, which gets a ribbon on its mark. */
+  bookmarkIndex?: number | null
+  /** Controls under the count. Wide screens only: a phone has no room. */
+  actions?: ReactNode
   className?: string
 }) {
   const [pointer, setPointer] = useState<{ y: number; height: number; touch: boolean } | null>(null)
@@ -63,6 +70,13 @@ export function StepProgress({
     return { section, position: `${i - first + 1} of ${last - first + 1}` }
   }
 
+  // 1 at your place or the pointer, fading to 0 a few marks away.
+  const nearness = (i: number) => {
+    const swell = (from: number) => Math.exp(-(((i - from) / every / SPREAD) ** 2))
+    return Math.max(swell(index), pointed === null ? 0 : swell(pointed))
+  }
+  const widen = (i: number) => 1 + nearness(i) * 1.3
+
   const here = describe(index)
   const preview = pointed === null ? null : describe(pointed)
 
@@ -95,9 +109,6 @@ export function StepProgress({
       >
         {steps.map((_, i) => {
           if (i % every !== 0 && i !== index && i !== pointed) return null
-          // 1 at your place or the pointer, fading to 0 a few marks away.
-          const swell = (from: number) => Math.exp(-(((i - from) / every / SPREAD) ** 2))
-          const near = Math.max(swell(index), pointed === null ? 0 : swell(pointed))
           return (
             <span
               key={i}
@@ -107,28 +118,39 @@ export function StepProgress({
               }`}
               style={{
                 top: place(i),
-                transform: `translateY(-50%) scale(${1 + near * 1.3}, ${i === index || i === pointed ? 1.75 : 1})`,
+                transform: `translateY(-50%) scale(${widen(i)}, ${i === index || i === pointed ? 1.75 : 1})`,
               }}
             />
           )
         })}
+        {bookmarkIndex !== null && (
+          <span
+            aria-hidden="true"
+            // A phone's count sits where the ribbon would be this close to it.
+            className={`absolute left-0 -translate-y-1/2 text-bookmark transition-[padding] duration-150 [--mark:0.5rem] lg:[--mark:0.75rem] ${Math.abs(bookmarkIndex - index) <= 2 * every ? 'max-lg:hidden' : ''}`}
+            // Just past the tip of its mark, however wide that is right now.
+            style={{ top: place(bookmarkIndex), paddingLeft: `calc(var(--mark) * ${widen(bookmarkIndex)})` }}
+          >
+            <BookmarkIcon className="h-3 w-3" />
+          </span>
+        )}
       </div>
 
       <div
-        aria-hidden="true"
-        className={`pointer-events-none absolute left-5.5 -translate-y-1/2 leading-tight tabular-nums transition-opacity [--edge:1.25rem] lg:left-9 lg:whitespace-nowrap ${pointer ? 'opacity-0' : ''}`}
-        // Held off both ends so the count never runs out of the column.
-        style={{ top: `clamp(var(--edge), ${place(index)}, calc(100% - var(--edge)))` }}
+        className={`pointer-events-none absolute left-5.5 -translate-y-1/2 leading-tight tabular-nums transition-opacity [--above:1.25rem] [--below:1.25rem] lg:left-11 lg:-translate-y-[1.05rem] lg:whitespace-nowrap lg:[--above:1.05rem] lg:[--below:5rem] ${pointer ? 'opacity-0' : ''}`}
+        // Held off both ends so nothing here runs out of the column.
+        style={{ top: `clamp(var(--above), ${place(index)}, calc(100% - var(--below)))` }}
       >
         {/* A phone has room only for the bare numbers. */}
-        <p className="text-xs font-semibold text-terracotta lg:text-sm">
+        <p aria-hidden="true" className="text-xs font-semibold text-terracotta lg:text-sm">
           <span className="lg:hidden">{index + 1}/{total}</span>
           <span className="hidden lg:inline">Step {index + 1}</span>
         </p>
-        <p className="text-[0.6875rem] text-ink-muted lg:text-xs">
+        <p aria-hidden="true" className="text-[0.6875rem] text-ink-muted lg:text-xs">
           <span className="hidden lg:inline">of {total} · </span>
           {percent}%
         </p>
+        {actions && <div className="pointer-events-auto mt-2 hidden flex-col items-start gap-1.5 lg:flex">{actions}</div>}
       </div>
 
       {preview && pointed !== null && (
@@ -139,7 +161,7 @@ export function StepProgress({
             onGo(pointed)
             setPointer(null)
           }}
-          className={`absolute left-6 z-30 flex max-w-[16rem] -translate-y-1/2 items-baseline gap-2 whitespace-nowrap rounded-full border border-line bg-surface px-3.5 py-1.5 text-sm shadow-[0_12px_30px_-14px_rgba(28,26,23,0.55)] lg:left-9 lg:max-w-sm ${pointer?.touch ? '' : 'pointer-events-none'}`}
+          className={`absolute left-6 z-30 flex max-w-[16rem] -translate-y-1/2 items-baseline gap-2 whitespace-nowrap rounded-full border border-line bg-surface px-3.5 py-1.5 text-sm shadow-[0_12px_30px_-14px_rgba(28,26,23,0.55)] lg:left-11 lg:max-w-sm ${pointer?.touch ? '' : 'pointer-events-none'}`}
           style={{ top: `clamp(1.25rem, ${place(pointed)}, calc(100% - 1.25rem))` }}
         >
           <span className="min-w-0 truncate font-semibold text-ink">{preview.section}</span>

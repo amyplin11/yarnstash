@@ -532,14 +532,21 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
       </div>
     ) : null
 
+  const bookmarkLabel = placingBookmark
+    ? 'Tap a word…'
+    : data?.wip?.bookmark_instruction_id
+      ? 'Move bookmark'
+      : 'Bookmark'
+  const toggleBookmarkPlacing = () => {
+    setBookmarkError(null)
+    setPlacingBookmark((v) => !v)
+  }
+
   // The toggle that starts (or cancels) placing the bookmark.
   const bookmarkButton = (className = '') => (
     <button
       type="button"
-      onClick={() => {
-        setBookmarkError(null)
-        setPlacingBookmark((v) => !v)
-      }}
+      onClick={toggleBookmarkPlacing}
       aria-pressed={placingBookmark}
       className={`inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-sm font-medium transition-colors ${
         placingBookmark
@@ -548,7 +555,7 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
       } ${className}`}
     >
       <BookmarkIcon className="h-4 w-4" filled={Boolean(data?.wip?.bookmark_instruction_id)} />
-      {placingBookmark ? 'Tap a word…' : data?.wip?.bookmark_instruction_id ? 'Move bookmark' : 'Bookmark'}
+      {bookmarkLabel}
     </button>
   )
 
@@ -727,7 +734,7 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
         <button
           type="button"
           onClick={goToBookmark}
-          className={`items-center gap-1 text-sm font-medium text-bookmark hover:text-bookmark-deep ${className}`}
+          className={`items-center gap-1 font-medium text-bookmark hover:text-bookmark-deep ${className}`}
         >
           <BookmarkIcon className="h-3.5 w-3.5" />
           Go to bookmark
@@ -746,7 +753,7 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
         className="relative flex flex-col bg-background"
         style={{ height: 'calc(100dvh - var(--app-header-h, 0px))' }}
       >
-        <main className="mx-auto flex min-h-0 w-full max-w-5xl flex-1 flex-col px-4 sm:px-6 lg:pl-[7.5rem] lg:pr-8 pt-4 pb-4">
+        <main className="mx-auto flex min-h-0 w-full max-w-5xl flex-1 flex-col px-4 sm:px-6 lg:pl-41 lg:pr-8 pt-4 pb-4">
           {/* Top bar */}
           <div className="flex shrink-0 items-center justify-between gap-3 mb-3">
             <button
@@ -765,13 +772,14 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
               {selectedSize && (
                 <Badge text={`Size ${selectedSize}`} variant="primary" />
               )}
-              {goToBookmarkButton('ml-2 hidden shrink-0 sm:inline-flex')}
-              {bookmarkButton('ml-1 shrink-0')}
+              {/* Wide screens have these beside the timeline. */}
+              {goToBookmarkButton('ml-2 hidden shrink-0 text-sm sm:inline-flex lg:hidden')}
+              {bookmarkButton('ml-1 shrink-0 lg:hidden')}
             </div>
           </div>
 
           {/* A phone's top bar has no room for this one. */}
-          {goToBookmarkButton('mb-2 inline-flex self-end sm:hidden')}
+          {goToBookmarkButton('mb-2 inline-flex self-end text-sm sm:hidden')}
 
           {/* The steps, with progress marked down their left side. */}
           <div className="flex min-h-0 flex-1 gap-1 sm:gap-2">
@@ -781,7 +789,26 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
               steps={flatSteps.map((s) => ({ section: s.sectionName }))}
               index={currentStepIndex}
               onGo={goToStep}
-              className="z-20 -ml-4 w-14 shrink-0 sm:-ml-6 sm:w-16 lg:absolute lg:inset-y-4 lg:left-0 lg:ml-0 lg:w-28"
+              bookmarkIndex={bookmarkStep?.globalIndex ?? null}
+              actions={
+                <>
+                  <button
+                    type="button"
+                    onClick={toggleBookmarkPlacing}
+                    aria-pressed={placingBookmark}
+                    className={`inline-flex items-center gap-1 text-xs font-medium ${
+                      placingBookmark
+                        ? 'rounded-full bg-bookmark px-2 py-0.5 text-white'
+                        : 'text-bookmark hover:text-bookmark-deep hover:underline underline-offset-2'
+                    }`}
+                  >
+                    <BookmarkIcon className="h-3.5 w-3.5" filled={Boolean(bookmarkStep)} />
+                    {bookmarkLabel}
+                  </button>
+                  {goToBookmarkButton('inline-flex text-xs hover:underline underline-offset-2')}
+                </>
+              }
+              className="z-20 -ml-4 w-14 shrink-0 sm:-ml-6 sm:w-16 lg:absolute lg:inset-y-4 lg:left-0 lg:ml-0 lg:w-38"
             />
             <div className="flex min-w-0 flex-1 flex-col">
               <StepPreview
