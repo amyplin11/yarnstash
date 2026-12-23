@@ -60,7 +60,7 @@ export function StepProgress({
     while (first > 0 && steps[first - 1].section === section) first--
     let last = i
     while (last < total - 1 && steps[last + 1].section === section) last++
-    return { section, position: `Step ${i - first + 1} of ${last - first + 1}` }
+    return { section, position: `${i - first + 1} of ${last - first + 1}` }
   }
 
   const here = describe(index)
@@ -76,7 +76,7 @@ export function StepProgress({
         aria-valuemin={1}
         aria-valuemax={total}
         aria-valuenow={index + 1}
-        aria-valuetext={`${here.section}, ${here.position}. Step ${index + 1} of ${total}, ${percent}%`}
+        aria-valuetext={`${here.section}, step ${here.position}. Step ${index + 1} of ${total}, ${percent}%`}
         onPointerMove={track}
         onPointerDown={track}
         onPointerLeave={(e) => {
@@ -103,7 +103,7 @@ export function StepProgress({
               key={i}
               aria-hidden="true"
               className={`absolute left-0 h-0.5 w-2 origin-left rounded-r-full transition-transform duration-150 ease-out motion-reduce:transition-none lg:w-3 ${
-                i === pointed ? 'bg-ink' : i <= index ? 'bg-terracotta' : 'bg-ink/25'
+                i === pointed ? 'bg-bookmark' : i <= index ? 'bg-terracotta' : 'bg-ink/25'
               }`}
               style={{
                 top: place(i),
@@ -116,11 +116,16 @@ export function StepProgress({
 
       <div
         aria-hidden="true"
-        className={`pointer-events-none absolute left-5.5 -translate-y-1/2 whitespace-nowrap leading-tight tabular-nums transition-opacity lg:left-9 ${pointer ? 'opacity-0' : ''}`}
+        className={`pointer-events-none absolute left-5.5 -translate-y-1/2 leading-tight tabular-nums transition-opacity [--edge:1.25rem] lg:left-9 lg:w-24 lg:[--edge:2.25rem] 2xl:w-44 ${pointer ? 'opacity-0' : ''}`}
         // Held off both ends so the count never runs out of the column.
-        style={{ top: `clamp(1.25rem, ${place(index)}, calc(100% - 1.25rem))` }}
+        style={{ top: `clamp(var(--edge), ${place(index)}, calc(100% - var(--edge)))` }}
       >
-        {/* A phone has room only for the bare numbers. */}
+        {/* A phone has room only for the bare numbers; the step card carries
+            the section there. */}
+        <p className="mb-0.5 hidden text-xs text-ink-muted lg:block">
+          <span className="font-semibold text-ink">{here.section}</span>{' '}
+          <span className="whitespace-nowrap">{here.position}</span>
+        </p>
         <p className="text-xs font-semibold text-terracotta lg:text-sm">
           <span className="lg:hidden">{index + 1}/{total}</span>
           <span className="hidden lg:inline">Step {index + 1}</span>
@@ -143,7 +148,7 @@ export function StepProgress({
           style={{ top: `clamp(1.25rem, ${place(pointed)}, calc(100% - 1.25rem))` }}
         >
           <span className="min-w-0 truncate font-semibold text-ink">{preview.section}</span>
-          <span className="shrink-0 text-ink-muted">{preview.position}</span>
+          <span className="shrink-0 text-ink-muted">Step {preview.position}</span>
         </button>
       )}
     </div>

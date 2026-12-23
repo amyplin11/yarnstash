@@ -721,6 +721,19 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
       (s) => s.instruction.id === instr.id
     ) + 1
 
+    const goToBookmarkButton = (className: string) =>
+      bookmarkStep &&
+      bookmarkStep.globalIndex !== currentStepIndex && (
+        <button
+          type="button"
+          onClick={goToBookmark}
+          className={`items-center gap-1 text-sm font-medium text-bookmark hover:text-bookmark-deep ${className}`}
+        >
+          <BookmarkIcon className="h-3.5 w-3.5" />
+          Go to bookmark
+        </button>
+      )
+
     // Fixed-height column: a slim header, then the step between previews of its
     // neighbours, then the counters and Previous/Next pinned to the bottom. The
     // step takes all the height that's left and scrolls inside itself, so
@@ -733,7 +746,7 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
         className="relative flex flex-col bg-background"
         style={{ height: 'calc(100dvh - var(--app-header-h, 0px))' }}
       >
-        <main className="mx-auto flex min-h-0 w-full max-w-5xl flex-1 flex-col px-4 sm:px-6 lg:pl-[7.5rem] lg:pr-8 pt-4 pb-4">
+        <main className="mx-auto flex min-h-0 w-full max-w-5xl flex-1 flex-col px-4 sm:px-6 lg:pl-34 lg:pr-8 pt-4 pb-4">
           {/* Top bar */}
           <div className="flex shrink-0 items-center justify-between gap-3 mb-3">
             <button
@@ -752,32 +765,13 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
               {selectedSize && (
                 <Badge text={`Size ${selectedSize}`} variant="primary" />
               )}
+              {goToBookmarkButton('ml-2 hidden shrink-0 sm:inline-flex')}
               {bookmarkButton('ml-1 shrink-0')}
             </div>
           </div>
 
-          {/* Progress */}
-          <div className="shrink-0 mb-3">
-            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-sm">
-              <p className="min-w-0 text-foreground/70">
-                <span className="font-semibold text-foreground">{currentStep.sectionName}</span>
-                {' · '}
-                {stepInSection} of {sectionSteps.length}
-              </p>
-              <div className="flex items-baseline gap-4">
-                {bookmarkStep && bookmarkStep.globalIndex !== currentStepIndex && (
-                  <button
-                    type="button"
-                    onClick={goToBookmark}
-                    className="inline-flex items-center gap-1 font-medium text-bookmark hover:text-bookmark-deep"
-                  >
-                    <BookmarkIcon className="h-3.5 w-3.5 self-center" />
-                    Go to bookmark
-                  </button>
-                )}
-              </div>
-            </div>
-          </div>
+          {/* A phone's top bar has no room for this one. */}
+          {goToBookmarkButton('mb-2 inline-flex self-end sm:hidden')}
 
           {/* The steps, with progress marked down their left side. */}
           <div className="flex min-h-0 flex-1 gap-1 sm:gap-2">
@@ -787,7 +781,7 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
               steps={flatSteps.map((s) => ({ section: s.sectionName }))}
               index={currentStepIndex}
               onGo={goToStep}
-              className="z-20 -ml-4 w-14 shrink-0 sm:-ml-6 sm:w-16 lg:absolute lg:inset-y-4 lg:left-0 lg:ml-0 lg:w-28"
+              className="z-20 -ml-4 w-14 shrink-0 sm:-ml-6 sm:w-16 lg:absolute lg:inset-y-4 lg:left-0 lg:ml-0 lg:w-32"
             />
             <div className="flex min-w-0 flex-1 flex-col">
               <StepPreview
@@ -817,6 +811,11 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
                   <div className="flex items-center gap-2 mb-4">
                     <span className="text-lg font-mono font-bold text-terracotta dark:text-terracotta">
                       {stepLabel(instr)}
+                    </span>
+
+                    {/* On wide screens this is beside the progress marks. */}
+                    <span className="min-w-0 truncate text-sm text-ink-muted lg:hidden">
+                      {currentStep.sectionName} · {stepInSection} of {sectionSteps.length}
                     </span>
 
                     {/* Flags */}
