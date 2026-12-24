@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Card } from '@/app/components/ui/Card'
+import { useDialog } from '@/app/components/ui/DialogProvider'
 import type { PatternCounter } from '@/lib/types/pattern'
 
 /**
@@ -23,6 +24,7 @@ export function StitchCounters({
   variant = 'full',
   className = '',
 }: StitchCountersProps) {
+  const { confirm } = useDialog()
   const [counters, setCounters] = useState<PatternCounter[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -183,7 +185,13 @@ export function StitchCounters({
 
   const deleteCounter = useCallback(
     async (counter: PatternCounter) => {
-      if (!confirm(`Delete the "${counter.name}" counter?`)) return
+      const ok = await confirm({
+        title: `Delete “${counter.name}”?`,
+        message: `This counter is at ${counter.value}. Deleting it can’t be undone.`,
+        confirmLabel: 'Delete counter',
+        destructive: true,
+      })
+      if (!ok) return
 
       // A pending value for a deleted counter would 404 on flush.
       const timer = timersRef.current.get(counter.id)
@@ -203,7 +211,7 @@ export function StitchCounters({
         fetchCounters()
       }
     },
-    [patternId, fetchCounters]
+    [patternId, fetchCounters, confirm]
   )
 
   const startRename = (counter: PatternCounter) => {

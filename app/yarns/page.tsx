@@ -13,6 +13,7 @@ import { BrandFilter } from '@/app/components/yarns/BrandFilter'
 import { SearchAutocomplete } from '@/app/components/yarns/SearchAutocomplete'
 import { Card } from '@/app/components/ui/Card'
 import { Button } from '@/app/components/ui/Button'
+import { useDialog } from '@/app/components/ui/DialogProvider'
 
 const WEIGHT_OPTIONS: { label: string; value: YarnWeight | 'all' }[] = [
   { label: 'All Weights', value: 'all' },
@@ -28,6 +29,7 @@ const WEIGHT_OPTIONS: { label: string; value: YarnWeight | 'all' }[] = [
 ]
 
 export default function YarnsPage() {
+  const { notify } = useDialog()
   // What is typed in the box, vs. what is actually being queried. Keeping them
   // separate stops a half-typed word from being applied when a filter changes.
   const [searchQuery, setSearchQuery] = useState('')
@@ -143,10 +145,10 @@ export default function YarnsPage() {
         throw new Error('Failed to add yarn to stash')
       }
 
-      alert(`${yarn.brand} ${yarn.name} added to your stash!`)
+      notify({ title: 'Added to your stash', message: `${yarn.brand} ${yarn.name}` })
     } catch (error) {
       console.error('Error adding to stash:', error)
-      alert('Failed to add yarn to stash. Please try again.')
+      notify({ title: 'Couldn’t add that yarn', message: 'Nothing was added to your stash. Please try again.' })
     }
   }
 

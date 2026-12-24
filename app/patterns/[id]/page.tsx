@@ -7,6 +7,8 @@ import { useAuth } from '@/lib/auth/AuthContext'
 import { Card } from '@/app/components/ui/Card'
 import { Badge } from '@/app/components/ui/Badge'
 import { Button } from '@/app/components/ui/Button'
+import { CheckIcon } from '@/app/components/ui/icons'
+import { useDialog } from '@/app/components/ui/DialogProvider'
 import { StitchCounters } from '@/app/components/patterns/StitchCounters'
 import { PatternCover } from '@/app/components/patterns/PatternCover'
 import { PatternImages } from '@/app/components/patterns/PatternImages'
@@ -20,6 +22,7 @@ import { DesignerLink } from '@/app/components/patterns/DesignerLink'
 import { StepProgress } from '@/app/components/patterns/StepProgress'
 import { ReminderCallout } from '@/app/components/patterns/Reminders'
 import { appliesToSection, findSpan, parseReminders, reminderSpans, remindersForStep } from '@/lib/patterns/reminders'
+import { celebrate } from '@/lib/celebrate'
 import { layoutInstruction } from '@/lib/patterns/instruction-text'
 import { usePatternNotes } from '@/app/components/patterns/usePatternNotes'
 import { listNoteParts, type NotePart } from '@/lib/patterns/note-parts'
@@ -58,6 +61,8 @@ interface WipData {
   row_counter?: number
   selected_size?: string
   last_worked_at?: string
+  /** Set once the pattern is marked done (see /api/patterns/[id]/done). */
+  completed_at?: string | null
   /** The one bookmark: a word in a step's text (see /api/patterns/[id]/bookmark). */
   bookmark_instruction_id?: string | null
   bookmark_offset?: number | null
@@ -125,10 +130,12 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
   const { id } = use(params)
   const { user, loading: authLoading } = useAuth()
   const router = useRouter()
+  const { confirm, notify } = useDialog()
   const [data, setData] = useState<PatternData | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [deleting, setDeleting] = useState(false)
+  const [savingDone, setSavingDone] = useState(false)
   const [expandedSections, setExpandedSections] = useState<Set<string>>(new Set())
   const [followMode, setFollowMode] = useState(false)
   const [currentStepIndex, setCurrentStepIndex] = useState(0)
@@ -142,6 +149,7 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
   const [showTags, setShowTags] = useState(false)
   // Which way the last step change went, so the new step slides in from there.
   const [stepFrom, setStepFrom] = useState<'above' | 'below' | null>(null)
+  const steppedAtRef = useRef(0)
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   // Notes are kept per size: the one being knit is the one they're written for.
@@ -298,6 +306,7 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
   const goToStep = useCallback(
     (index: number) => {
       if (index < 0 || index >= flatSteps.length) return
+      steppedAtRef.current = Date.now()
       setStepFrom(index > currentStepIndex ? 'below' : 'above')
       setCurrentStepIndex(index)
       saveProgress(index)
@@ -329,7 +338,7 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
       // defaultPrevented: the timeline handles its own arrows when focused.
       if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return
       const target = e.target as HTMLElement | null
-      if (target?.closest('input, textarea, select, [contenteditable="true"]')) return
+      if (target?.closest('input, textarea, select, dialog, [contenteditable="true"]')) return
 
       const vertical = e.key === 'ArrowUp' || e.key === 'ArrowDown'
       const delta =
@@ -576,12 +585,12 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
   }
 
   // The toggle that starts (or cancels) placing the bookmark.
-  const bookmarkButton = (className = '') => (
+  const bookmarkButton = (className: string) => (
     <button
       type="button"
       onClick={toggleBookmarkPlacing}
       aria-pressed={placingBookmark}
-      className={`inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-sm font-medium transition-colors ${
+      className={`items-center gap-1.5 rounded-full border px-4 py-2 text-sm font-medium transition-colors ${
         placingBookmark
           ? 'border-bookmark bg-bookmark text-white'
           : 'border-bookmark/50 bg-surface text-bookmark-deep hover:bg-bookmark-soft'
@@ -605,8 +614,49 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
     [id]
   )
 
+  // Mark the pattern done, or not done after all. Finishing from step-by-step
+  // returns to the overview, which says so.
+  const markDone = async (done: boolean) => {
+    setSavingDone(true)
+    try {
+      const res = await fetch(`/api/patterns/${id}/done`, { method: done ? 'PUT' : 'DELETE' })
+      const result = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(result.error)
+      const completedAt: string | null = result.wip?.completed_at ?? null
+      setData((prev) =>
+        prev ? { ...prev, wip: { ...(prev.wip ?? { id: '' }), completed_at: completedAt } } : prev
+      )
+      if (done) {
+        celebrate()
+        if (followMode) {
+          setFollowMode(false)
+          window.scrollTo(0, 0)
+        }
+      }
+    } catch (err) {
+      notify({
+        title: done ? 'Couldn’t mark this as done' : 'Couldn’t change that',
+        message: (err instanceof Error && err.message) || 'Please try again.',
+      })
+    } finally {
+      setSavingDone(false)
+    }
+  }
+
+  // This button takes Next's place on the last step, so ignore a click that
+  // comes right after getting there: it was a quick second click on Next.
+  const finishFromLastStep = () => {
+    if (Date.now() - steppedAtRef.current > 700) markDone(true)
+  }
+
   const handleDelete = async () => {
-    if (!confirm('Are you sure you want to delete this pattern? This cannot be undone.')) return
+    const ok = await confirm({
+      title: `Delete “${data?.pattern.name ?? 'this pattern'}”?`,
+      message: 'This removes the pattern and its PDF. It can’t be undone.',
+      confirmLabel: 'Delete pattern',
+      destructive: true,
+    })
+    if (!ok) return
     setDeleting(true)
     try {
       const response = await fetch(`/api/patterns/${id}`, { method: 'DELETE' })
@@ -774,6 +824,23 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
         </button>
       )
 
+    // The same as bookmarkButton, as a small text link.
+    const bookmarkLink = (
+      <button
+        type="button"
+        onClick={toggleBookmarkPlacing}
+        aria-pressed={placingBookmark}
+        className={`inline-flex items-center gap-1 text-xs font-medium ${
+          placingBookmark
+            ? 'rounded-full bg-bookmark px-2 py-0.5 text-white'
+            : 'text-bookmark hover:text-bookmark-deep hover:underline underline-offset-2'
+        }`}
+      >
+        <BookmarkIcon className="h-3.5 w-3.5" filled={Boolean(bookmarkStep)} />
+        {bookmarkLabel}
+      </button>
+    )
+
     // Fixed-height column: a slim header, then the step between previews of its
     // neighbours, then the counters and Previous/Next pinned to the bottom. The
     // step takes all the height that's left and scrolls inside itself, so
@@ -789,20 +856,8 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
         {/* Bookmark controls on wide screens: pinned beside the top of the
             timeline, level with the header. Smaller ones have them in it. */}
         <div className="absolute left-11 top-5 z-20 hidden flex-col items-start gap-1.5 whitespace-nowrap lg:flex 2xl:flex-row 2xl:gap-4">
-            <button
-              type="button"
-              onClick={toggleBookmarkPlacing}
-              aria-pressed={placingBookmark}
-              className={`inline-flex items-center gap-1 text-xs font-medium ${
-                placingBookmark
-                  ? 'rounded-full bg-bookmark px-2 py-0.5 text-white'
-                  : 'text-bookmark hover:text-bookmark-deep hover:underline underline-offset-2'
-              }`}
-            >
-              <BookmarkIcon className="h-3.5 w-3.5" filled={Boolean(bookmarkStep)} />
-              {bookmarkLabel}
-            </button>
-            {goToBookmarkButton('inline-flex text-xs hover:underline underline-offset-2')}
+          {bookmarkLink}
+          {goToBookmarkButton('inline-flex text-xs hover:underline underline-offset-2')}
         </div>
         <main className="mx-auto flex min-h-0 w-full max-w-5xl flex-1 flex-col px-4 sm:px-6 lg:pl-41 lg:pr-8 pt-4 pb-4">
           {/* Top bar */}
@@ -823,14 +878,34 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
               {selectedSize && (
                 <Badge text={`Size ${selectedSize}`} variant="primary" />
               )}
+              {data.wip?.completed_at ? (
+                <span className="inline-flex shrink-0 items-center gap-1 text-sm font-medium text-bookmark-deep">
+                  <CheckIcon className="h-4 w-4" />
+                  Finished
+                </span>
+              ) : (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => markDone(true)}
+                  disabled={savingDone}
+                  className="shrink-0 max-sm:px-3"
+                >
+                  <CheckIcon className="h-4 w-4" />
+                  {savingDone ? 'Saving…' : 'Mark done'}
+                </Button>
+              )}
               {/* Wide screens have these at the top of the timeline. */}
               {goToBookmarkButton('ml-2 hidden shrink-0 text-sm sm:inline-flex lg:hidden')}
-              {bookmarkButton('ml-1 shrink-0 lg:hidden')}
+              {bookmarkButton('ml-1 hidden shrink-0 sm:inline-flex lg:hidden')}
             </div>
           </div>
 
-          {/* A phone's top bar has no room for this one. */}
-          {goToBookmarkButton('mb-2 inline-flex self-end text-sm sm:hidden')}
+          {/* A phone's top bar has no room for these. */}
+          <div className="mb-2 flex shrink-0 justify-end gap-4 sm:hidden">
+            {bookmarkLink}
+            {goToBookmarkButton('inline-flex text-xs')}
+          </div>
 
           {/* The steps, with progress marked down their left side. */}
           <div className="flex min-h-0 flex-1 gap-1 sm:gap-2">
@@ -973,18 +1048,32 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
                 Previous
               </Button>
 
-              <Button
-                className="shrink-0 sm:order-2"
-                variant="primary"
-                size="lg"
-                onClick={() => goToStep(currentStepIndex + 1)}
-                disabled={currentStepIndex >= flatSteps.length - 1}
-              >
-                Next
-                <svg className="w-5 h-5 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                </svg>
-              </Button>
+              {/* The last step's way forward is finishing. */}
+              {currentStepIndex >= flatSteps.length - 1 && !data.wip?.completed_at ? (
+                <Button
+                  className="shrink-0 sm:order-2"
+                  variant="primary"
+                  size="lg"
+                  onClick={finishFromLastStep}
+                  disabled={savingDone}
+                >
+                  <CheckIcon className="h-5 w-5" />
+                  {savingDone ? 'Saving…' : 'Finish project'}
+                </Button>
+              ) : (
+                <Button
+                  className="shrink-0 sm:order-2"
+                  variant="primary"
+                  size="lg"
+                  onClick={() => goToStep(currentStepIndex + 1)}
+                  disabled={currentStepIndex >= flatSteps.length - 1}
+                >
+                  Next
+                  <svg className="w-5 h-5 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                  </svg>
+                </Button>
+              )}
             </div>
           </div>
         </main>
@@ -1016,17 +1105,35 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
                 const savedStep = data.wip?.current_instruction_id
                   ? flatSteps.find((s) => s.instruction.id === data.wip!.current_instruction_id)
                   : undefined
+                const finishedOn = data.wip?.completed_at
                 return (
-                  <div className="flex flex-col gap-2">
-                    <div className="flex items-center gap-3">
+                  <div className="flex flex-col items-start gap-2">
+                    {finishedOn && (
+                      <p className="flex items-center gap-1.5 font-medium text-bookmark-deep">
+                        <CheckIcon className="h-5 w-5" />
+                        Finished {new Date(finishedOn).toLocaleDateString()}
+                      </p>
+                    )}
+                    <div className="flex w-full items-center gap-3">
                       {flatSteps.length > 0 && (
                         <Button variant="primary" size="lg" onClick={enterFollowMode} className="w-full whitespace-nowrap">
-                          {savedStep ? 'Continue knitting' : 'Start knitting'}
+                          {finishedOn ? 'Open step-by-step' : savedStep ? 'Continue knitting' : 'Start knitting'}
                           <span aria-hidden="true">→</span>
                         </Button>
                       )}
                     </div>
-                    {flatSteps.length > 0 && (
+                    {!finishedOn && (
+                      <Button
+                        variant="secondary"
+                        onClick={() => markDone(true)}
+                        disabled={savingDone}
+                        className="w-full whitespace-nowrap"
+                      >
+                        <CheckIcon className="h-5 w-5" />
+                        {savingDone ? 'Saving…' : 'Mark done'}
+                      </Button>
+                    )}
+                    {flatSteps.length > 0 && !finishedOn && (
                       <p className="text-sm text-foreground/60">
                         {savedStep ? (
                           <>
@@ -1048,6 +1155,16 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
                       >
                         <BookmarkIcon className="h-4 w-4" />
                         Go to bookmark · {bookmarkStep.sectionName}, step {bookmarkStep.globalIndex + 1}
+                      </button>
+                    )}
+                    {finishedOn && (
+                      <button
+                        type="button"
+                        onClick={() => markDone(false)}
+                        disabled={savingDone}
+                        className="text-sm font-medium text-ink-muted hover:text-ink disabled:opacity-50"
+                      >
+                        Mark as not done
                       </button>
                     )}
                   </div>
@@ -1372,11 +1489,15 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
               </div>
               {flatSteps.length > 0 && (
                 <div className="flex flex-wrap items-center justify-end gap-2">
-                {bookmarkButton()}
+                {bookmarkButton('inline-flex')}
                 <Button variant="primary" onClick={enterFollowMode}>
                   {/* Starting step-by-step is what makes this a project, on the
                       dashboard and under Current Projects — so say so. */}
-                  {data.wip?.current_instruction_id ? 'Continue project' : 'Start project'}
+                  {data.wip?.completed_at
+                    ? 'Open step-by-step'
+                    : data.wip?.current_instruction_id
+                      ? 'Continue project'
+                      : 'Start project'}
                 </Button>
                 </div>
               )}

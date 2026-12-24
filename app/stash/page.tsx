@@ -11,6 +11,7 @@ import { setStashView, useStashView } from '@/app/components/yarns/stashViewStat
 import { Card } from '@/app/components/ui/Card'
 import { YarnWeight } from '@/lib/types'
 import { Button } from '@/app/components/ui/Button'
+import { useDialog } from '@/app/components/ui/DialogProvider'
 import { ViewToggle } from '@/app/components/ui/ViewToggle'
 import { GridIcon, PlusIcon, TableIcon } from '@/app/components/ui/icons'
 import { useAuth } from '@/lib/auth/AuthContext'
@@ -23,6 +24,7 @@ const VIEW_OPTIONS = [
 export default function StashPage() {
   const { user, loading: authLoading } = useAuth()
   const router = useRouter()
+  const { confirm, notify } = useDialog()
   const [stashYarns, setStashYarns] = useState<StashYarn[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -87,9 +89,14 @@ export default function StashPage() {
   }
 
   const handleDelete = async (yarnId: string) => {
-    if (!confirm('Are you sure you want to remove this yarn from your stash?')) {
-      return
-    }
+    const item = stashYarns.find((y) => y.id === yarnId)
+    const ok = await confirm({
+      title: item ? `Remove ${item.yarn.brand} ${item.yarn.name}?` : 'Remove this yarn?',
+      message: 'It will be taken out of your stash. This can’t be undone.',
+      confirmLabel: 'Remove yarn',
+      destructive: true,
+    })
+    if (!ok) return
 
     try {
       const response = await fetch(`/api/stash/${yarnId}`, {
@@ -104,7 +111,7 @@ export default function StashPage() {
       await fetchStash()
     } catch (err) {
       console.error('Error deleting yarn:', err)
-      alert('Failed to delete yarn from stash. Please try again.')
+      notify({ title: 'Couldn’t remove that yarn', message: 'It’s still in your stash. Please try again.' })
     }
   }
 

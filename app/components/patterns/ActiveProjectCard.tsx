@@ -17,7 +17,7 @@ export function ActiveProjectCard({ pattern }: { pattern: Pattern }) {
     // Lands on the overview, whose Continue button picks up where you left off.
     <Link href={`/patterns/${pattern.id}`}>
       <Card className="flex h-full flex-col overflow-hidden border-transparent bg-terracotta text-parchment transition-colors hover:bg-terracotta-deep">
-        <PatternCover pattern={pattern} />
+        <PatternCover pattern={pattern} doodle />
         <div className="flex flex-1 flex-col p-6">
           <div className="flex items-start justify-between gap-3">
             <h3 className="font-display text-2xl tracking-tight">{pattern.name}</h3>

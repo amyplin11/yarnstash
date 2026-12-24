@@ -21,14 +21,9 @@ export function PatternCard({
   return (
     <Link href={`/patterns/${pattern.id}`}>
       <Card className="flex h-full flex-col overflow-hidden hover:shadow-lg transition-shadow cursor-pointer">
-        <PatternCover pattern={pattern} />
+        <PatternCover pattern={pattern} doodle />
         <div className="flex flex-1 flex-col p-6">
-          <div className="flex items-start justify-between mb-3">
-            <h3 className="text-xl font-semibold text-foreground">
-              {pattern.name}
-            </h3>
-            {!pattern.cover_image_path && <span className="text-2xl">📄</span>}
-          </div>
+          <h3 className="mb-3 text-xl font-semibold text-foreground">{pattern.name}</h3>
 
           {pattern.designer && (
             <p className="text-sm text-foreground/70 mb-2">
@@ -50,7 +45,9 @@ export function PatternCard({
 
           <div className="mt-auto pt-4 border-t border-foreground/10 flex items-center justify-between">
             <p className="text-xs text-foreground/50">
-              Uploaded {new Date(pattern.created_at!).toLocaleDateString()}
+              {pattern.progress?.completed_at
+                ? `Finished ${new Date(pattern.progress.completed_at).toLocaleDateString()}`
+                : `Uploaded ${new Date(pattern.created_at!).toLocaleDateString()}`}
             </p>
             {onDelete && (
               <button
