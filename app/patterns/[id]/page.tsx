@@ -7,6 +7,7 @@ import { useAuth } from '@/lib/auth/AuthContext'
 import { Card } from '@/app/components/ui/Card'
 import { Badge } from '@/app/components/ui/Badge'
 import { Button } from '@/app/components/ui/Button'
+import { CheckIcon } from '@/app/components/ui/icons'
 import { useDialog } from '@/app/components/ui/DialogProvider'
 import { StitchCounters } from '@/app/components/patterns/StitchCounters'
 import { PatternCover } from '@/app/components/patterns/PatternCover'
@@ -59,6 +60,8 @@ interface WipData {
   row_counter?: number
   selected_size?: string
   last_worked_at?: string
+  /** Set once the pattern is marked done (see /api/patterns/[id]/done). */
+  completed_at?: string | null
   /** The one bookmark: a word in a step's text (see /api/patterns/[id]/bookmark). */
   bookmark_instruction_id?: string | null
   bookmark_offset?: number | null
@@ -126,11 +129,12 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
   const { id } = use(params)
   const { user, loading: authLoading } = useAuth()
   const router = useRouter()
-  const { confirm } = useDialog()
+  const { confirm, notify } = useDialog()
   const [data, setData] = useState<PatternData | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [deleting, setDeleting] = useState(false)
+  const [savingDone, setSavingDone] = useState(false)
   const [expandedSections, setExpandedSections] = useState<Set<string>>(new Set())
   const [followMode, setFollowMode] = useState(false)
   const [currentStepIndex, setCurrentStepIndex] = useState(0)
@@ -331,7 +335,7 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
       // defaultPrevented: the timeline handles its own arrows when focused.
       if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return
       const target = e.target as HTMLElement | null
-      if (target?.closest('input, textarea, select, [contenteditable="true"]')) return
+      if (target?.closest('input, textarea, select, dialog, [contenteditable="true"]')) return
 
       const vertical = e.key === 'ArrowUp' || e.key === 'ArrowDown'
       const delta =
@@ -606,6 +610,43 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
     },
     [id]
   )
+
+  // Mark the pattern done, or not done after all. Finishing from step-by-step
+  // returns to the overview, which says so.
+  const markDone = async (done: boolean) => {
+    setSavingDone(true)
+    try {
+      const res = await fetch(`/api/patterns/${id}/done`, { method: done ? 'PUT' : 'DELETE' })
+      const result = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(result.error)
+      const completedAt: string | null = result.wip?.completed_at ?? null
+      setData((prev) =>
+        prev ? { ...prev, wip: { ...(prev.wip ?? { id: '' }), completed_at: completedAt } } : prev
+      )
+      if (done && followMode) {
+        setFollowMode(false)
+        window.scrollTo(0, 0)
+      }
+    } catch (err) {
+      notify({
+        title: done ? 'Couldn’t mark this as done' : 'Couldn’t change that',
+        message: (err instanceof Error && err.message) || 'Please try again.',
+      })
+    } finally {
+      setSavingDone(false)
+    }
+  }
+
+  // Asks first: this button takes Next's place on the last step, so a quick
+  // second click on Next would land on it.
+  const finishFromLastStep = async () => {
+    const ok = await confirm({
+      title: `Finished “${data?.pattern.name ?? 'this pattern'}”?`,
+      message: 'It will move to Done Projects. You can change this later.',
+      confirmLabel: 'Mark as done',
+    })
+    if (ok) markDone(true)
+  }
 
   const handleDelete = async () => {
     const ok = await confirm({
@@ -981,18 +1022,32 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
                 Previous
               </Button>
 
-              <Button
-                className="shrink-0 sm:order-2"
-                variant="primary"
-                size="lg"
-                onClick={() => goToStep(currentStepIndex + 1)}
-                disabled={currentStepIndex >= flatSteps.length - 1}
-              >
-                Next
-                <svg className="w-5 h-5 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                </svg>
-              </Button>
+              {/* The last step's way forward is finishing. */}
+              {currentStepIndex >= flatSteps.length - 1 && !data.wip?.completed_at ? (
+                <Button
+                  className="shrink-0 sm:order-2"
+                  variant="primary"
+                  size="lg"
+                  onClick={finishFromLastStep}
+                  disabled={savingDone}
+                >
+                  <CheckIcon className="h-5 w-5" />
+                  {savingDone ? 'Saving…' : 'Finish project'}
+                </Button>
+              ) : (
+                <Button
+                  className="shrink-0 sm:order-2"
+                  variant="primary"
+                  size="lg"
+                  onClick={() => goToStep(currentStepIndex + 1)}
+                  disabled={currentStepIndex >= flatSteps.length - 1}
+                >
+                  Next
+                  <svg className="w-5 h-5 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                  </svg>
+                </Button>
+              )}
             </div>
           </div>
         </main>
@@ -1024,17 +1079,24 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
                 const savedStep = data.wip?.current_instruction_id
                   ? flatSteps.find((s) => s.instruction.id === data.wip!.current_instruction_id)
                   : undefined
+                const finishedOn = data.wip?.completed_at
                 return (
-                  <div className="flex flex-col gap-2">
-                    <div className="flex items-center gap-3">
+                  <div className="flex flex-col items-start gap-2">
+                    {finishedOn && (
+                      <p className="flex items-center gap-1.5 font-medium text-bookmark-deep">
+                        <CheckIcon className="h-5 w-5" />
+                        Finished {new Date(finishedOn).toLocaleDateString()}
+                      </p>
+                    )}
+                    <div className="flex w-full items-center gap-3">
                       {flatSteps.length > 0 && (
                         <Button variant="primary" size="lg" onClick={enterFollowMode} className="w-full whitespace-nowrap">
-                          {savedStep ? 'Continue knitting' : 'Start knitting'}
+                          {finishedOn ? 'Open step-by-step' : savedStep ? 'Continue knitting' : 'Start knitting'}
                           <span aria-hidden="true">→</span>
                         </Button>
                       )}
                     </div>
-                    {flatSteps.length > 0 && (
+                    {flatSteps.length > 0 && !finishedOn && (
                       <p className="text-sm text-foreground/60">
                         {savedStep ? (
                           <>
@@ -1058,6 +1120,15 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
                         Go to bookmark · {bookmarkStep.sectionName}, step {bookmarkStep.globalIndex + 1}
                       </button>
                     )}
+                    <button
+                      type="button"
+                      onClick={() => markDone(!finishedOn)}
+                      disabled={savingDone}
+                      className="inline-flex items-center gap-1 text-sm font-medium text-ink-muted hover:text-ink disabled:opacity-50"
+                    >
+                      {!finishedOn && <CheckIcon className="h-4 w-4" />}
+                      {finishedOn ? 'Mark as not done' : 'Mark as done'}
+                    </button>
                   </div>
                 )
               })()}
@@ -1384,7 +1455,11 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
                 <Button variant="primary" onClick={enterFollowMode}>
                   {/* Starting step-by-step is what makes this a project, on the
                       dashboard and under Current Projects — so say so. */}
-                  {data.wip?.current_instruction_id ? 'Continue project' : 'Start project'}
+                  {data.wip?.completed_at
+                    ? 'Open step-by-step'
+                    : data.wip?.current_instruction_id
+                      ? 'Continue project'
+                      : 'Start project'}
                 </Button>
                 </div>
               )}

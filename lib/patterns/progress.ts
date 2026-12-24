@@ -16,6 +16,20 @@ export function isActiveProject(pattern: Pattern): boolean {
   return !!progress && !progress.completed_at && !!progress.current_instruction_id
 }
 
+/** Finished: marked done, whether or not it was ever followed step by step. */
+export function isDoneProject(pattern: Pattern): boolean {
+  return !!pattern.progress?.completed_at
+}
+
+/** Done projects, most recently finished first. */
+export function doneProjects(patterns: Pattern[]): Pattern[] {
+  return patterns.filter(isDoneProject).sort(
+    (a, b) =>
+      new Date(b.progress?.completed_at ?? 0).getTime() -
+      new Date(a.progress?.completed_at ?? 0).getTime()
+  )
+}
+
 /** Active projects, most recently worked first. */
 export function activeProjects(patterns: Pattern[]): Pattern[] {
   return patterns.filter(isActiveProject).sort(

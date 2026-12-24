@@ -8,7 +8,7 @@ import { Card } from '@/app/components/ui/Card'
 import { Button } from '@/app/components/ui/Button'
 import { useDialog } from '@/app/components/ui/DialogProvider'
 import { Pattern } from '@/lib/types/pattern'
-import { activeProjects } from '@/lib/patterns/progress'
+import { activeProjects, doneProjects, isActiveProject, isDoneProject } from '@/lib/patterns/progress'
 import { ActiveProjectCard } from '@/app/components/patterns/ActiveProjectCard'
 import { PatternCard } from '@/app/components/patterns/PatternCard'
 
@@ -80,9 +80,18 @@ export default function PatternsPage() {
 
   // Shared with the dashboard so both pages agree on what is on the needles.
   const inProgress = activeProjects(patterns)
-  const inProgressIds = new Set(inProgress.map((p) => p.id))
-  // The rest of the library, so nothing is listed twice.
-  const restOfLibrary = patterns.filter((p) => !inProgressIds.has(p.id))
+  const done = doneProjects(patterns)
+  // Everything in neither, so nothing is listed twice.
+  const restOfLibrary = patterns.filter((p) => !isActiveProject(p) && !isDoneProject(p))
+
+  const card = (pattern: Pattern) => (
+    <PatternCard
+      key={pattern.id}
+      pattern={pattern}
+      onDelete={handleDelete}
+      deleting={deletingId === pattern.id}
+    />
+  )
 
   if (loading || authLoading) {
     return (
@@ -170,24 +179,40 @@ export default function PatternsPage() {
               </Button>
             </Link>
           </Card>
-        ) : restOfLibrary.length === 0 ? null : (
-          <section>
-            <h2 className="font-display text-4xl tracking-tight text-ink mb-6">
-              {inProgress.length > 0 ? 'The Rest of the Library' : 'All Patterns'}
-            </h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-              {restOfLibrary.map((pattern) => (
-                <PatternCard
-                  key={pattern.id}
-                  pattern={pattern}
-                  onDelete={handleDelete}
-                  deleting={deletingId === pattern.id}
-                />
-              ))}
-            </div>
-          </section>
+        ) : (
+          <>
+            {done.length > 0 && (
+              <PatternSection title="Done Projects" className="mb-14">
+                {done.map(card)}
+              </PatternSection>
+            )}
+            {restOfLibrary.length > 0 && (
+              <PatternSection
+                title={inProgress.length + done.length > 0 ? 'The Rest of the Library' : 'All Patterns'}
+              >
+                {restOfLibrary.map(card)}
+              </PatternSection>
+            )}
+          </>
         )}
       </main>
     </div>
+  )
+}
+
+function PatternSection({
+  title,
+  className = '',
+  children,
+}: {
+  title: string
+  className?: string
+  children: React.ReactNode
+}) {
+  return (
+    <section className={className}>
+      <h2 className="font-display text-4xl tracking-tight text-ink mb-6">{title}</h2>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">{children}</div>
+    </section>
   )
 }
