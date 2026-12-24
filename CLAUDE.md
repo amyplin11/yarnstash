@@ -14,6 +14,7 @@ YarnStash is a knitting project manager built with Next.js 16 (App Router), Supa
 - `npm run typecheck` — Run `tsc --noEmit` (check types without building)
 - `npm run import:yarns` — Import yarns from Ravelry API into Supabase
 - `npm run import:yarns:resume` — Resume a previously interrupted import
+- `npm run import:yarns -- --brand garnstudio --dry-run` — List one brand's yarns missing from the catalog; drop `--dry-run` to import them
 
 ### Database (Supabase CLI)
 
@@ -166,6 +167,8 @@ Required in `.env.local` (see `.env.example` for the template):
 ### Yarn import script
 
 `scripts/import-yarns.ts` fetches yarns from the Ravelry API segmented by weight category, with resume support via `.import-progress.json`. It handles rate limiting (429 retry), upserts yarns/fibers/photos, and uses the `SUPABASE_SERVICE_ROLE_KEY` admin client to bypass RLS.
+
+`--brand <name>` fills in one brand instead: it searches by name rather than by weight (so yarns with no weight are found), keeps only that exact company, and imports the ones not already in the catalog. `lib/yarns/brand-aliases.ts` maps the names knitters use to the company name Ravelry stores (DROPS is filed under Garnstudio); both this option and the brand search use it.
 
 ## Coding Conventions
 

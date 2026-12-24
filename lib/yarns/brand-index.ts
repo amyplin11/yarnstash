@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { YarnBrand } from '@/lib/types'
+import { BRAND_ALIASES } from './brand-aliases'
 
 /**
  * The catalog has ~14,800 distinct brands spread over ~98,000 yarns, which is
@@ -152,6 +153,15 @@ function matchTier(name: string, query: string): number {
   return /[^a-z0-9]/.test(lower[at - 1]) ? 2 : 3
 }
 
+/** The best tier across the brand's own name and its aliases ("drops"). */
+function bestTier(name: string, query: string): number {
+  const tiers = [name, ...(BRAND_ALIASES[name] ?? [])]
+    .map((candidate) => matchTier(candidate, query))
+    .filter((tier) => tier >= 0)
+
+  return tiers.length > 0 ? Math.min(...tiers) : -1
+}
+
 export function searchBrands(brands: YarnBrand[], query: string, limit: number): YarnBrand[] {
   const normalized = query.trim().toLowerCase()
 
@@ -161,7 +171,7 @@ export function searchBrands(brands: YarnBrand[], query: string, limit: number):
   const tiers: YarnBrand[][] = [[], [], [], []]
 
   for (const brand of brands) {
-    const tier = matchTier(brand.name, normalized)
+    const tier = bestTier(brand.name, normalized)
     if (tier >= 0) {
       tiers[tier].push(brand)
     }

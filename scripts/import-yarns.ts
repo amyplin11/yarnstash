@@ -2,6 +2,7 @@ import { config } from 'dotenv'
 import { createClient, SupabaseClient } from '@supabase/supabase-js'
 import fs from 'fs'
 import path from 'path'
+import { BRAND_ALIASES, resolveBrandName } from '../lib/yarns/brand-aliases'
 
 // Load .env.local
 config({ path: path.resolve(__dirname, '..', '.env.local') })
@@ -319,16 +320,207 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
+// ─── Options ─────────────────────────────────────────────────
+
+const USAGE = `Usage:
+  npm run import:yarns                                    Import every weight category
+  npm run import:yarns:resume                             Resume an interrupted import
+  npm run import:yarns -- --brand garnstudio --dry-run    List a brand's missing yarns, save nothing
+  npm run import:yarns -- --brand garnstudio              Import a brand's missing yarns
+
+The bare "--" is required: without it npm keeps the options for itself.`
+
+interface ImportOptions {
+  resume: boolean
+  dryRun: boolean
+  brand: string | null
+}
+
+/**
+ * Strict on purpose. If the "--" is forgotten, npm swallows `--dry-run` and
+ * passes only a stray "garnstudio"; ignoring that would start a full import
+ * against the live database instead of a preview.
+ */
+function parseOptions(args: string[]): ImportOptions {
+  const options: ImportOptions = { resume: false, dryRun: false, brand: null }
+
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i]
+
+    if (arg === '--resume') {
+      options.resume = true
+    } else if (arg === '--dry-run') {
+      options.dryRun = true
+    } else if (arg === '--brand') {
+      const value = args[++i]?.trim()
+      if (!value || value.startsWith('--')) {
+        throw new Error(`--brand needs a brand name.\n\n${USAGE}`)
+      }
+      options.brand = value
+    } else {
+      throw new Error(`Unexpected argument "${arg}".\n\n${USAGE}`)
+    }
+  }
+
+  if (options.dryRun && !options.brand) {
+    throw new Error(`--dry-run only works with --brand.\n\n${USAGE}`)
+  }
+  if (options.resume && options.brand) {
+    throw new Error(`--resume does not apply to --brand; just run it again.\n\n${USAGE}`)
+  }
+
+  return options
+}
+
+// ─── Brand Import ────────────────────────────────────────────
+
+const EXISTING_CHECK_CHUNK = 200
+
+/** The parts of a Ravelry search result a brand import reads. */
+interface FoundYarn {
+  id: number
+  name: string
+  discontinued?: boolean | null
+  yarn_company_name?: string | null
+  yarn_company?: { name?: string | null } | null
+  yarn_weight?: { name?: string | null } | null
+}
+
+/** Every search result for a term. Throws rather than return a partial list. */
+async function searchAllPages(authHeader: string, term: string): Promise<FoundYarn[]> {
+  const found: FoundYarn[] = []
+
+  for (let page = 1; ; page++) {
+    const url = new URL(`${CONFIG.RAVELRY_BASE_URL}/yarns/search.json`)
+    url.searchParams.set('query', term)
+    url.searchParams.set('page', page.toString())
+    url.searchParams.set('page_size', CONFIG.SEARCH_PAGE_SIZE.toString())
+
+    const result: SearchResult | null | undefined = await fetchWithRetry(
+      url.toString(),
+      authHeader
+    )
+    if (!result?.yarns || !result.paginator) {
+      throw new Error(`Ravelry search for "${term}" failed at page ${page}`)
+    }
+
+    found.push(...result.yarns)
+    console.log(`  "${term}" page ${page}/${result.paginator.last_page}`)
+
+    if (page >= result.paginator.last_page) return found
+    await sleep(CONFIG.DELAY_BETWEEN_SEARCHES_MS)
+  }
+}
+
+async function findExistingIds(supabase: SupabaseClient, ids: number[]): Promise<Set<number>> {
+  const existing = new Set<number>()
+
+  for (let i = 0; i < ids.length; i += EXISTING_CHECK_CHUNK) {
+    const { data, error } = await supabase
+      .from('yarns')
+      .select('ravelry_id')
+      .in('ravelry_id', ids.slice(i, i + EXISTING_CHECK_CHUNK))
+
+    if (error) {
+      throw new Error(`Failed to check the catalog: ${error.message}`)
+    }
+    for (const row of data) existing.add(Number(row.ravelry_id))
+  }
+
+  return existing
+}
+
+/**
+ * Fill in one brand's missing yarns. Unlike the full import this does not go
+ * through weight categories, so yarns with no weight set are found too.
+ */
+async function importBrand(
+  supabase: SupabaseClient,
+  authHeader: string,
+  requested: string,
+  dryRun: boolean
+): Promise<void> {
+  const brand = resolveBrandName(requested)
+  console.log(`Brand: ${brand}${dryRun ? ' (dry run, nothing will be saved)' : ''}`)
+
+  // The text search is only a way to find candidates: it also matches other
+  // companies' yarns, so results are narrowed to the exact company below.
+  const candidates = new Map<number, FoundYarn>()
+  for (const term of [brand, ...(BRAND_ALIASES[brand] ?? [])]) {
+    for (const yarn of await searchAllPages(authHeader, term)) {
+      candidates.set(yarn.id, yarn)
+    }
+  }
+
+  const companyOf = (yarn: FoundYarn): string =>
+    (yarn.yarn_company?.name || yarn.yarn_company_name || '').trim()
+  const yarns = [...candidates.values()].filter(
+    (yarn) => companyOf(yarn).toLowerCase() === brand.toLowerCase()
+  )
+
+  if (yarns.length === 0) {
+    const names = [...new Set([...candidates.values()].map(companyOf).filter(Boolean))]
+    throw new Error(
+      `No yarns found for a company named exactly "${brand}".` +
+        (names.length > 0 ? ` Companies in the results: ${names.slice(0, 20).join(', ')}` : '')
+    )
+  }
+
+  const existing = await findExistingIds(supabase, yarns.map((yarn) => yarn.id))
+  const missing = yarns
+    .filter((yarn) => !existing.has(yarn.id))
+    .sort((a, b) => a.name.localeCompare(b.name))
+
+  console.log()
+  console.log(
+    `Found on Ravelry: ${yarns.length}, already in the catalog: ${existing.size}, missing: ${missing.length}`
+  )
+  for (const yarn of missing) {
+    const weight = yarn.yarn_weight?.name || 'no weight'
+    console.log(`  ${yarn.name} (${weight}${yarn.discontinued ? ', discontinued' : ''})`)
+  }
+
+  if (dryRun || missing.length === 0) return
+
+  let imported = 0
+  const failed: string[] = []
+
+  for (const yarn of missing) {
+    try {
+      const detail = await fetchYarnDetail(authHeader, yarn.id)
+      if (!detail) throw new Error('Ravelry returned no details')
+      await upsertYarn(supabase, detail)
+      imported++
+    } catch (err) {
+      console.error(`  Error importing ${yarn.name} (${yarn.id}):`, err)
+      failed.push(yarn.name)
+    }
+    await sleep(CONFIG.DELAY_BETWEEN_DETAILS_MS)
+  }
+
+  console.log()
+  console.log(`Imported: ${imported}`)
+  if (failed.length > 0) {
+    throw new Error(`${failed.length} failed (run again to retry): ${failed.join(', ')}`)
+  }
+}
+
 // ─── Main ────────────────────────────────────────────────────
 
 async function main() {
-  const shouldResume = process.argv.includes('--resume')
+  const options = parseOptions(process.argv.slice(2))
+  const shouldResume = options.resume
 
   console.log('=== Ravelry Yarn Import ===')
   console.log()
 
   const supabase = createSupabaseAdmin()
   const authHeader = getRavelryAuth()
+
+  if (options.brand) {
+    await importBrand(supabase, authHeader, options.brand, options.dryRun)
+    return
+  }
 
   let progress: ImportProgress = shouldResume
     ? loadProgress()
