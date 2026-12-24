@@ -78,7 +78,7 @@ The projects routes speak the database's snake_case shape, like `/api/stash`; `p
 - `/api/patterns/[id]/cover` — Redirects to a signed URL for the pattern's card photo (`patterns.cover_image_path` in the private `pattern-images` bucket); 404 when there is none
 - `/api/patterns/[id]/images` — Images embedded in the pattern PDF, as signed URLs. The extraction job stores them alongside the pattern (`lib/patterns/pattern-images.ts`, under `<userId>/pattern-images/<patternId>/` in `pattern-pdfs`, with a `manifest.json` instead of a table); patterns that predate this are processed on first request. Only raster images are found — vector-drawn charts are not images in the PDF. This gallery (unpdf + sharp) is separate from the single cover photo below (mupdf)
 
-Cover photos come from the PDF itself. `lib/patterns/cover-image.ts` (mupdf + sharp) finds the largest image on the first page or two, renders that region of the page and saves it as a WebP keyed by the PDF's hash, so copies of one PDF share a cover. The extraction worker does this after saving a pattern; a failure is logged, never fatal. `npm run covers:backfill` fills in patterns that have none. A PDF with no photo gets no cover and the card keeps its plain look. `mupdf` is listed in `serverExternalPackages` because it loads a WASM file from next to itself.
+Cover photos come from the PDF itself. `lib/patterns/cover-image.ts` (mupdf + sharp) finds the largest image on the first page or two, renders that region of the page and saves it as a WebP keyed by the PDF's hash, so copies of one PDF share a cover. The extraction worker does this after saving a pattern; a failure is logged, never fatal. `npm run covers:backfill` fills in patterns that have none. A PDF with no photo gets no cover, and its card shows `PatternDoodle`, a line drawing picked from `pattern_type` (then the name). `mupdf` is listed in `serverExternalPackages` because it loads a WASM file from next to itself.
 - `/api/patterns/[id]/counters` — List (GET) and add (POST) a pattern's stitch counters
 - `/api/patterns/[id]/counters/[counterId]` — Rename or set the value (PATCH), remove (DELETE)
 
@@ -94,7 +94,7 @@ Notes live in `pattern_notes`: one note per part per size (unique on `user_id, p
 
 The yarn form's Yarn and Colorway fields (`YarnUsedFields`, on the shared `ComboField`) suggest but never restrict: yarn from the stash, then the catalog through `/api/yarns/suggest?scope=all` (which includes discontinued yarn); colorway from the stash, then `lib/yarns/common-colors.ts`, because the catalog stores no colorways.
 
-A designer's name links to `/patterns/designer/[name]`, the user's patterns by that designer. Designers are free text on `patterns`, matched ignoring case and spacing by `lib/patterns/designer.ts`.
+A designer's name links to `/patterns/designer/[name]`, the user's patterns by that designer. Designers are free text on `patterns`, matched ignoring case, spacing and punctuation by `lib/patterns/designer.ts`.
 
 Step-by-step shows the current step between faded previews of its neighbours (`StepPreview`), with `StepProgress` down the left edge (a mark per step, widening toward the current one; a ribbon on the bookmarked one; hover names the step, click goes; on wide screens the bookmark buttons are pinned beside its top), and hides the floating feedback button, which would cover Previous.
 
