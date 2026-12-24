@@ -7,6 +7,7 @@ import { useAuth } from '@/lib/auth/AuthContext'
 import { Card } from '@/app/components/ui/Card'
 import { Badge } from '@/app/components/ui/Badge'
 import { Button } from '@/app/components/ui/Button'
+import { useDialog } from '@/app/components/ui/DialogProvider'
 import { StitchCounters } from '@/app/components/patterns/StitchCounters'
 import { PatternCover } from '@/app/components/patterns/PatternCover'
 import { PatternImages } from '@/app/components/patterns/PatternImages'
@@ -125,6 +126,7 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
   const { id } = use(params)
   const { user, loading: authLoading } = useAuth()
   const router = useRouter()
+  const { confirm } = useDialog()
   const [data, setData] = useState<PatternData | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -606,7 +608,13 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
   )
 
   const handleDelete = async () => {
-    if (!confirm('Are you sure you want to delete this pattern? This cannot be undone.')) return
+    const ok = await confirm({
+      title: `Delete “${data?.pattern.name ?? 'this pattern'}”?`,
+      message: 'This removes the pattern and its PDF. It can’t be undone.',
+      confirmLabel: 'Delete pattern',
+      destructive: true,
+    })
+    if (!ok) return
     setDeleting(true)
     try {
       const response = await fetch(`/api/patterns/${id}`, { method: 'DELETE' })

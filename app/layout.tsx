@@ -5,6 +5,7 @@ import { AppShell } from "./components/navigation/AppShell";
 import { AuthProvider } from "@/lib/auth/AuthContext";
 import { ProjectsProvider } from "@/lib/projects/ProjectsContext";
 import { UploadProvider } from "@/lib/upload/UploadContext";
+import { DialogProvider } from "./components/ui/DialogProvider";
 import { UploadStatusBar } from "./components/ui/UploadStatusBar";
 import { FeedbackButton } from "./components/feedback/FeedbackButton";
 
@@ -37,9 +38,11 @@ export default function RootLayout({
         <AuthProvider>
           <ProjectsProvider>
             <UploadProvider>
-              <AppShell>{children}</AppShell>
-              <UploadStatusBar />
-              <FeedbackButton />
+              <DialogProvider>
+                <AppShell>{children}</AppShell>
+                <UploadStatusBar />
+                <FeedbackButton />
+              </DialogProvider>
             </UploadProvider>
           </ProjectsProvider>
         </AuthProvider>

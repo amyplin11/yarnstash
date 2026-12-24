@@ -139,6 +139,7 @@ Types are in `lib/types/` and re-exported from `lib/types/index.ts`:
 - All user-facing pages are `'use client'` components
 - UI primitives (`Button`, `Card`, `Badge` in `app/components/ui/`) use composition with `variant`/`size`/`className` props
 - Pages follow a consistent pattern: auth check → loading skeleton → error card → content
+- Never use the browser's `confirm()` / `alert()` (ESLint's `no-alert` rejects them). `useDialog()` from `app/components/ui/DialogProvider.tsx` opens the app's shared modal: `await confirm({ title, message, confirmLabel, destructive })` or `notify({ title, message })`
 - New components go in `app/components/<domain>/` (e.g., `yarns/`, `patterns/`). Shared UI primitives go in `app/components/ui/`.
 
 ### Auth

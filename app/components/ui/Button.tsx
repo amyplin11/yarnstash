@@ -2,7 +2,7 @@ import { ReactNode } from 'react'
 
 interface ButtonProps {
   children: ReactNode
-  variant?: 'primary' | 'secondary' | 'outline'
+  variant?: 'primary' | 'secondary' | 'outline' | 'danger'
   size?: 'sm' | 'md' | 'lg'
   onClick?: () => void
   className?: string
@@ -25,6 +25,7 @@ export function Button({
     primary: 'bg-terracotta text-parchment hover:bg-terracotta-deep',
     secondary: 'bg-surface border border-line text-ink-muted hover:bg-parchment-deep hover:text-ink',
     outline: 'border border-line-strong text-ink hover:bg-parchment-deep',
+    danger: 'bg-clay text-white hover:bg-clay/85',
   }
 
   const sizeStyles = {

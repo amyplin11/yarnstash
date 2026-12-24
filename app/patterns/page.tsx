@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { useAuth } from '@/lib/auth/AuthContext'
 import { Card } from '@/app/components/ui/Card'
 import { Button } from '@/app/components/ui/Button'
+import { useDialog } from '@/app/components/ui/DialogProvider'
 import { Pattern } from '@/lib/types/pattern'
 import { activeProjects } from '@/lib/patterns/progress'
 import { ActiveProjectCard } from '@/app/components/patterns/ActiveProjectCard'
@@ -14,6 +15,7 @@ import { PatternCard } from '@/app/components/patterns/PatternCard'
 export default function PatternsPage() {
   const { user, loading: authLoading } = useAuth()
   const router = useRouter()
+  const { confirm } = useDialog()
   const [patterns, setPatterns] = useState<Pattern[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -52,7 +54,13 @@ export default function PatternsPage() {
     e.preventDefault()
     e.stopPropagation()
 
-    if (!confirm(`Delete "${patternName}"? This cannot be undone.`)) return
+    const ok = await confirm({
+      title: `Delete “${patternName}”?`,
+      message: 'This removes the pattern and its PDF. It can’t be undone.',
+      confirmLabel: 'Delete pattern',
+      destructive: true,
+    })
+    if (!ok) return
 
     setDeletingId(patternId)
     try {
