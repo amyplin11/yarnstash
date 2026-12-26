@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { extractPdfImages, type PdfImage } from './pdf-images'
+import type { PdfImage } from './pdf-images'
 
 /**
  * Images pulled out of a pattern PDF live beside it in the `pattern-pdfs`
@@ -111,6 +111,9 @@ async function extractAndStore(
   if (error || !pdf) {
     throw new Error(`Failed to read PDF for image extraction: ${error?.message ?? 'not found'}`)
   }
+  // Loaded only when needed: it pulls in sharp, and the pattern route imports
+  // this file just to delete images. A sharp failure must not take that down.
+  const { extractPdfImages } = await import('./pdf-images')
   const images = await extractPdfImages(new Uint8Array(await pdf.arrayBuffer()))
   return storePatternImages(supabase, userId, patternId, images)
 }
