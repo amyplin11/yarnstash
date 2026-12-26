@@ -1095,9 +1095,14 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
         <div className="flex flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-8 lg:items-start">
           {/* What you reach for while reading the pattern: start or continue,
               notes and counters. On wide screens it stays in view while the
-              pattern scrolls, scrolling inside itself when taller than the
-              window; the padding keeps card shadows from being clipped. */}
-          <aside className="contents lg:block lg:order-last lg:sticky lg:top-4 lg:-m-4 lg:max-h-[calc(100dvh-2rem)] lg:space-y-6 lg:overflow-y-auto lg:p-4">
+              pattern scrolls. When it is taller than the window it scrolls
+              with the page until its bottom shows, then sticks there. It must
+              not scroll inside itself: that cuts a card off mid-way, which
+              looks like the instructions below are covering it. */}
+          <aside
+            ref={trackHeight}
+            className="contents lg:block lg:order-last lg:sticky lg:top-[min(1rem,calc(100dvh_-_var(--panel-height,0px)_-_1rem))] lg:mb-8 lg:space-y-6"
+          >
             <div className="-order-4 mb-8 lg:mb-6">
               {/* The way into step-by-step. Every visit lands on this overview,
                   so Continue / Start is the one obvious next move from it. */}
@@ -1709,6 +1714,17 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
       </main>
     </div>
   )
+}
+
+/** Keeps an element's own height in `--panel-height`, for its sticky offset. */
+function trackHeight(element: HTMLElement | null) {
+  if (!element) return
+
+  const observer = new ResizeObserver(() => {
+    element.style.setProperty('--panel-height', `${element.offsetHeight}px`)
+  })
+  observer.observe(element)
+  return () => observer.disconnect()
 }
 
 /** "Row 3", "Rows 3–8", or "Step 2" when the pattern gives no row number. */
