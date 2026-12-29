@@ -1,13 +1,13 @@
 'use client'
 
-import { useState, useEffect, useCallback, useMemo, useRef, use } from 'react'
+import { useState, useEffect, useLayoutEffect, useCallback, useMemo, useRef, use } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { useAuth } from '@/lib/auth/AuthContext'
 import { Card } from '@/app/components/ui/Card'
 import { Badge } from '@/app/components/ui/Badge'
 import { Button } from '@/app/components/ui/Button'
-import { CheckIcon } from '@/app/components/ui/icons'
+import { ArrowRightIcon, CheckIcon } from '@/app/components/ui/icons'
 import { useDialog } from '@/app/components/ui/DialogProvider'
 import { StitchCounters } from '@/app/components/patterns/StitchCounters'
 import { PatternCover } from '@/app/components/patterns/PatternCover'
@@ -125,6 +125,9 @@ const difficultyVariant: Record<string, 'success' | 'info' | 'warning' | 'frogge
   intermediate: 'warning',
   advanced: 'frogged',
 }
+
+/** Step-by-step offers Mark done on this many steps at the end. */
+const MARK_DONE_STEPS = 3
 
 function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params)
@@ -330,8 +333,16 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
   )
 
   // Arrow keys in step-by-step: left/right are Previous/Next. Up/down are too,
-  // once a step too long for its card has been scrolled to that end.
-  const stepBodyRef = useRef<HTMLDivElement>(null)
+  // once a step too long for the screen has been scrolled to that end.
+  const stepScrollRef = useRef<HTMLDivElement>(null)
+  const attachStepScroll = useCallback((element: HTMLDivElement | null) => {
+    stepScrollRef.current = element
+    return element ? trackOverflow(element) : undefined
+  }, [])
+  // Each step starts at its top, however far the last one was scrolled.
+  useLayoutEffect(() => {
+    stepScrollRef.current?.scrollTo(0, 0)
+  }, [currentStepIndex])
   useEffect(() => {
     if (!followMode || notesView) return
     const onKey = (e: KeyboardEvent) => {
@@ -346,11 +357,12 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
       if (!delta) return
       e.preventDefault()
 
-      const card = stepBodyRef.current?.parentElement
-      if (vertical && card) {
-        const left = delta > 0 ? card.scrollHeight - card.clientHeight - card.scrollTop : card.scrollTop
+      const scroller = stepScrollRef.current
+      if (vertical && scroller) {
+        const left =
+          delta > 0 ? scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop : scroller.scrollTop
         if (left > 1) {
-          card.scrollBy({ top: delta * 80 })
+          scroller.scrollBy({ top: delta * 80 })
           return
         }
       }
@@ -811,30 +823,39 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
       (s) => s.instruction.id === instr.id
     ) + 1
 
+    // Mark done only shows once the end is in sight.
+    const nearEnd = currentStepIndex >= flatSteps.length - MARK_DONE_STEPS
+
+    // Going to the bookmark is a filled pill whose arrow points the way there;
+    // moving it is a plain ribbon link. They sit together, so they shouldn't
+    // look alike.
     const goToBookmarkButton = (className: string) =>
       bookmarkStep &&
       bookmarkStep.globalIndex !== currentStepIndex && (
         <button
           type="button"
           onClick={goToBookmark}
-          className={`items-center gap-1 font-medium text-bookmark hover:text-bookmark-deep ${className}`}
+          className={`items-center gap-1 rounded-full bg-bookmark-soft py-1 pl-2 pr-2.5 text-xs font-medium text-bookmark-deep transition-colors hover:bg-bookmark hover:text-white ${className}`}
         >
-          <BookmarkIcon className="h-3.5 w-3.5" />
+          <ArrowRightIcon
+            className={`h-3.5 w-3.5 ${bookmarkStep.globalIndex < currentStepIndex ? '-rotate-90' : 'rotate-90'}`}
+            strokeWidth={2.2}
+          />
           Go to bookmark
         </button>
       )
 
     // The same as bookmarkButton, as a small text link.
-    const bookmarkLink = (
+    const bookmarkLink = (className: string) => (
       <button
         type="button"
         onClick={toggleBookmarkPlacing}
         aria-pressed={placingBookmark}
-        className={`inline-flex items-center gap-1 text-xs font-medium ${
+        className={`items-center gap-1 text-xs font-medium ${
           placingBookmark
             ? 'rounded-full bg-bookmark px-2 py-0.5 text-white'
             : 'text-bookmark hover:text-bookmark-deep hover:underline underline-offset-2'
-        }`}
+        } ${className}`}
       >
         <BookmarkIcon className="h-3.5 w-3.5" filled={Boolean(bookmarkStep)} />
         {bookmarkLabel}
@@ -843,8 +864,9 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
 
     // Fixed-height column: a slim header, then the step between previews of its
     // neighbours, then the counters and Previous/Next pinned to the bottom. The
-    // step takes all the height that's left and scrolls inside itself, so
-    // nothing moves as step lengths vary.
+    // step's card takes the height that's left and grows past it when the step
+    // is longer. Then card and previews scroll together, fading out where there
+    // is more, so the text is never cut off at the card's edge.
     // Below lg the sidebar becomes a sticky top bar; Sidebar publishes its
     // height as --app-header-h (0 on desktop) so the column fits beneath it.
     return (
@@ -855,13 +877,14 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
       >
         {/* Bookmark controls on wide screens: pinned beside the top of the
             timeline, level with the header. Smaller ones have them in it. */}
-        <div className="absolute left-11 top-5 z-20 hidden flex-col items-start gap-1.5 whitespace-nowrap lg:flex 2xl:flex-row 2xl:gap-4">
-          {bookmarkLink}
-          {goToBookmarkButton('inline-flex text-xs hover:underline underline-offset-2')}
+        <div className="absolute left-11 top-5 z-20 hidden flex-col items-start gap-1.5 whitespace-nowrap lg:flex 2xl:flex-row 2xl:items-center 2xl:gap-3">
+          {bookmarkLink('inline-flex')}
+          {goToBookmarkButton('inline-flex')}
         </div>
         <main className="mx-auto flex min-h-0 w-full max-w-5xl flex-1 flex-col px-4 sm:px-6 lg:pl-41 lg:pr-8 pt-4 pb-4">
           {/* Top bar */}
-          <div className="flex shrink-0 items-center justify-between gap-3 mb-3">
+          {/* The minimum height keeps the step still when Mark done appears. */}
+          <div className="flex min-h-9 shrink-0 items-center justify-between gap-3 mb-3">
             <button
               onClick={() => setFollowMode(false)}
               className="inline-flex shrink-0 items-center text-sm text-foreground/60 hover:text-foreground transition-colors"
@@ -883,7 +906,7 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
                   <CheckIcon className="h-4 w-4" />
                   Finished
                 </span>
-              ) : (
+              ) : nearEnd && (
                 <Button
                   variant="secondary"
                   size="sm"
@@ -896,15 +919,15 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
                 </Button>
               )}
               {/* Wide screens have these at the top of the timeline. */}
-              {goToBookmarkButton('ml-2 hidden shrink-0 text-sm sm:inline-flex lg:hidden')}
-              {bookmarkButton('ml-1 hidden shrink-0 sm:inline-flex lg:hidden')}
+              {bookmarkLink('ml-2 hidden shrink-0 sm:inline-flex lg:hidden')}
+              {goToBookmarkButton('ml-1 hidden shrink-0 sm:inline-flex lg:hidden')}
             </div>
           </div>
 
           {/* A phone's top bar has no room for these. */}
-          <div className="mb-2 flex shrink-0 justify-end gap-4 sm:hidden">
-            {bookmarkLink}
-            {goToBookmarkButton('inline-flex text-xs')}
+          <div className="mb-2 flex shrink-0 items-center justify-end gap-3 sm:hidden">
+            {bookmarkLink('inline-flex')}
+            {goToBookmarkButton('inline-flex')}
           </div>
 
           {/* The steps, with progress marked down their left side. */}
@@ -918,108 +941,115 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
               bookmarkIndex={bookmarkStep?.globalIndex ?? null}
               className="z-20 -ml-4 w-14 shrink-0 sm:-ml-6 sm:w-16 lg:absolute lg:inset-y-4 lg:left-0 lg:ml-0 lg:w-38"
             />
-            <div className="flex min-w-0 flex-1 flex-col">
-              <StepPreview
-                side="previous"
-                step={flatSteps[currentStepIndex - 1]}
-                text={flatSteps[currentStepIndex - 1] && textForSize(flatSteps[currentStepIndex - 1].instruction)}
-                currentSection={currentStep.sectionName}
-                onClick={() => goToStep(currentStepIndex - 1)}
-              />
+            <div
+              ref={attachStepScroll}
+              className="min-w-0 flex-1 overflow-y-auto lg:-mx-6 lg:px-6 [mask-image:linear-gradient(to_bottom,transparent,#000_var(--fade-top,0px),#000_calc(100%_-_var(--fade-bottom,0px)),transparent)]"
+            >
+              <div className="flex min-h-full flex-col">
+                <StepPreview
+                  side="previous"
+                  step={flatSteps[currentStepIndex - 1]}
+                  text={flatSteps[currentStepIndex - 1] && textForSize(flatSteps[currentStepIndex - 1].instruction)}
+                  currentSection={currentStep.sectionName}
+                  onClick={() => goToStep(currentStepIndex - 1)}
+                />
 
-              {/* The step in focus. Keyed by step so each new one starts scrolled to
-                  the top. */}
-              <Card key={instr.id} className={`relative z-10 my-2 flex min-h-0 flex-1 flex-col overflow-y-auto p-5 shadow-[0_24px_60px_-34px_rgba(28,26,23,0.65)] sm:p-8 ${
-                stepFrom === 'below' ? 'animate-step-in [--step-from:2.5rem]' : stepFrom === 'above' ? 'animate-step-in [--step-from:-2.5rem]' : ''
-              } ${
-                instr.is_setup_row
-                  ? 'border-blue-300 dark:border-blue-800 bg-blue-50/50 dark:bg-blue-950/10'
-                  : instr.is_decrease_row
-                  ? 'border-amber-300 dark:border-amber-800 bg-amber-50/50 dark:bg-amber-950/10'
-                  : instr.is_increase_row
-                  ? 'border-green-300 dark:border-green-800 bg-green-50/50 dark:bg-green-950/10'
-                  : ''
-              }`}>
-                {/* Auto margins centre a short step and give way when a long one scrolls. */}
-                <div ref={stepBodyRef} className="my-auto w-full">
-                  {/* Section, then where in it: "Body  Step 2 of 5", or the pattern's own
-                      row numbers with the count after them. */}
-                  <div className="mb-4 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                    <h2 className="font-display text-2xl tracking-tight text-ink">{currentStep.sectionName}</h2>
-                    <span className="font-mono text-lg font-bold text-terracotta">
-                      {instr.row_start ? stepLabel(instr) : `Step ${stepInSection} of ${sectionSteps.length}`}
-                    </span>
-                    {instr.row_start && (
-                      <span className="text-sm text-ink-muted">
-                        {stepInSection} of {sectionSteps.length}
+                {/* The step in focus. Keyed by step so each new one slides in. */}
+                <Card
+                  key={instr.id}
+                  className={`relative z-10 my-1 flex flex-1 shrink-0 flex-col p-5 shadow-[0_24px_60px_-34px_rgba(28,26,23,0.65)] sm:p-8 ${
+                    stepFrom === 'below' ? 'animate-step-in [--step-from:2.5rem]' : stepFrom === 'above' ? 'animate-step-in [--step-from:-2.5rem]' : ''
+                  } ${
+                    instr.is_setup_row
+                      ? 'border-blue-300 dark:border-blue-800 bg-blue-50/50 dark:bg-blue-950/10'
+                      : instr.is_decrease_row
+                      ? 'border-amber-300 dark:border-amber-800 bg-amber-50/50 dark:bg-amber-950/10'
+                      : instr.is_increase_row
+                      ? 'border-green-300 dark:border-green-800 bg-green-50/50 dark:bg-green-950/10'
+                      : ''
+                  }`}
+                >
+                  {/* Auto margins centre a short step. */}
+                  <div className="my-auto w-full">
+                    {/* Section, then where in it: "Body  Step 2 of 5", or the pattern's own
+                        row numbers with the count after them. */}
+                    <div className="mb-4 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                      <h2 className="font-display text-2xl tracking-tight text-ink">{currentStep.sectionName}</h2>
+                      <span className="font-mono text-lg font-bold text-terracotta">
+                        {instr.row_start ? stepLabel(instr) : `Step ${stepInSection} of ${sectionSteps.length}`}
                       </span>
+                      {instr.row_start && (
+                        <span className="text-sm text-ink-muted">
+                          {stepInSection} of {sectionSteps.length}
+                        </span>
+                      )}
+
+                      {/* Flags */}
+                      {instr.is_setup_row && <Badge text="setup" variant="info" />}
+                      {instr.is_decrease_row && <Badge text="decrease" variant="warning" />}
+                      {instr.is_increase_row && <Badge text="increase" variant="success" />}
+                    </div>
+
+                    {/* Instruction text */}
+                    <ReminderCallout
+                      reminders={remindersForStep(reminders, currentStep.sectionName, textForSize(instr))}
+                      className="mb-5"
+                    />
+                    {renderInstructionText(textForSize(instr), instr.id, currentStep.sectionName, true)}
+
+                    {/* Repeat info */}
+                    {instr.is_repeat && instr.repeat_count && (
+                      <div className="mt-4 p-3 bg-terracotta-soft dark:bg-terracotta-deep/20 rounded-lg">
+                        <p className="text-sm font-medium text-terracotta-deep dark:text-terracotta">
+                          Repeat {instr.repeat_count}
+                        </p>
+                      </div>
                     )}
 
-                    {/* Flags */}
-                    {instr.is_setup_row && <Badge text="setup" variant="info" />}
-                    {instr.is_decrease_row && <Badge text="decrease" variant="warning" />}
-                    {instr.is_increase_row && <Badge text="increase" variant="success" />}
-                  </div>
-
-                  {/* Instruction text */}
-                  <ReminderCallout
-                    reminders={remindersForStep(reminders, currentStep.sectionName, textForSize(instr))}
-                    className="mb-5"
-                  />
-                  {renderInstructionText(textForSize(instr), instr.id, currentStep.sectionName, true)}
-
-                  {/* Repeat info */}
-                  {instr.is_repeat && instr.repeat_count && (
-                    <div className="mt-4 p-3 bg-terracotta-soft dark:bg-terracotta-deep/20 rounded-lg">
-                      <p className="text-sm font-medium text-terracotta-deep dark:text-terracotta">
-                        Repeat {instr.repeat_count}
-                      </p>
-                    </div>
-                  )}
-
-                  {/* Notes */}
-                  {instr.notes && (
-                    <div className="mt-4 p-3 bg-foreground/5 rounded-lg">
-                      <p className="text-sm text-foreground/70 italic">{instr.notes}</p>
-                    </div>
-                  )}
-
-                  {/* The knitter's own notes: this step's, then its section's */}
-                  {noteFor(instr.id, { className: 'mt-4', addLabel: 'Add a note to this step' })}
-                  {patternNotes.mine(partsByTarget.get(currentStep.sectionId)?.key ?? '') && (
-                    <div className="mt-3">
-                      <p className="text-xs font-semibold text-foreground/50 uppercase tracking-wide mb-1">
-                        {currentStep.sectionName} note
-                      </p>
-                      {noteFor(currentStep.sectionId)}
-                    </div>
-                  )}
-
-                  {/* Size variations — only show when no size is selected */}
-                  {!selectedSize && instr.size_variations && Object.keys(instr.size_variations).length > 0 && (
-                    <div className="mt-4 border-t border-foreground/10 pt-4">
-                      <p className="text-xs font-semibold text-foreground/50 uppercase tracking-wide mb-2">
-                        Size variations
-                      </p>
-                      <div className="space-y-1">
-                        {Object.entries(instr.size_variations).map(([size, text]) => (
-                          <p key={size} className="text-sm text-foreground/70">
-                            <span className="font-medium">{size}:</span> {text}
-                          </p>
-                        ))}
+                    {/* Notes */}
+                    {instr.notes && (
+                      <div className="mt-4 p-3 bg-foreground/5 rounded-lg">
+                        <p className="text-sm text-foreground/70 italic">{instr.notes}</p>
                       </div>
-                    </div>
-                  )}
-                </div>
-              </Card>
+                    )}
 
-              <StepPreview
-                side="next"
-                step={flatSteps[currentStepIndex + 1]}
-                text={flatSteps[currentStepIndex + 1] && textForSize(flatSteps[currentStepIndex + 1].instruction)}
-                currentSection={currentStep.sectionName}
-                onClick={() => goToStep(currentStepIndex + 1)}
-              />
+                    {/* The knitter's own notes: this step's, then its section's */}
+                    {noteFor(instr.id, { className: 'mt-4', addLabel: 'Add a note to this step' })}
+                    {patternNotes.mine(partsByTarget.get(currentStep.sectionId)?.key ?? '') && (
+                      <div className="mt-3">
+                        <p className="text-xs font-semibold text-foreground/50 uppercase tracking-wide mb-1">
+                          {currentStep.sectionName} note
+                        </p>
+                        {noteFor(currentStep.sectionId)}
+                      </div>
+                    )}
+
+                    {/* Size variations — only show when no size is selected */}
+                    {!selectedSize && instr.size_variations && Object.keys(instr.size_variations).length > 0 && (
+                      <div className="mt-4 border-t border-foreground/10 pt-4">
+                        <p className="text-xs font-semibold text-foreground/50 uppercase tracking-wide mb-2">
+                          Size variations
+                        </p>
+                        <div className="space-y-1">
+                          {Object.entries(instr.size_variations).map(([size, text]) => (
+                            <p key={size} className="text-sm text-foreground/70">
+                              <span className="font-medium">{size}:</span> {text}
+                            </p>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </Card>
+
+                <StepPreview
+                  side="next"
+                  step={flatSteps[currentStepIndex + 1]}
+                  text={flatSteps[currentStepIndex + 1] && textForSize(flatSteps[currentStepIndex + 1].instruction)}
+                  currentSection={currentStep.sectionName}
+                  onClick={() => goToStep(currentStepIndex + 1)}
+                />
+              </div>
             </div>
           </div>
 
@@ -1727,6 +1757,28 @@ function trackHeight(element: HTMLElement | null) {
   return () => observer.disconnect()
 }
 
+/**
+ * Fades a scrolling element's top and bottom edges while there is more to see
+ * past them, through the `--fade-top` / `--fade-bottom` its mask reads.
+ */
+function trackOverflow(element: HTMLElement) {
+  const fade = 56
+  const update = () => {
+    const above = element.scrollTop
+    const below = element.scrollHeight - element.clientHeight - above
+    element.style.setProperty('--fade-top', `${Math.max(0, Math.min(fade, above))}px`)
+    element.style.setProperty('--fade-bottom', `${Math.max(0, Math.min(fade, below))}px`)
+  }
+  const observer = new ResizeObserver(update)
+  observer.observe(element)
+  if (element.firstElementChild) observer.observe(element.firstElementChild)
+  element.addEventListener('scroll', update, { passive: true })
+  return () => {
+    observer.disconnect()
+    element.removeEventListener('scroll', update)
+  }
+}
+
 /** "Row 3", "Rows 3–8", or "Step 2" when the pattern gives no row number. */
 function stepLabel(instr: Instruction): string {
   if (!instr.row_start) return `Step ${instr.step_number}`
@@ -1737,7 +1789,8 @@ function stepLabel(instr: Instruction): string {
 
 /**
  * The step before or after the one in focus, faded, so you can see what's
- * coming without leaving your place. Tapping it goes there. With no such step
+ * coming without leaving your place. Plain text, so the card between the two
+ * is what stands out. Tapping it goes there. With no such step
  * it holds the space, so the focused card doesn't jump at either end.
  */
 function StepPreview({
@@ -1754,10 +1807,10 @@ function StepPreview({
   onClick: () => void
 }) {
   const box =
-    'mx-3 block h-20 shrink-0 overflow-hidden rounded-2xl px-5 py-3 text-left sm:mx-8 sm:h-24 [@media(max-height:760px)]:h-14 [@media(max-height:760px)]:py-2 [@media(max-height:560px)]:hidden'
+    'block w-full h-14 shrink-0 overflow-hidden rounded-2xl px-5 py-1.5 text-left sm:px-8 [@media(max-height:560px)]:hidden'
   if (!step) {
     return (
-      <div className={`${box} flex items-center justify-center border border-dashed border-line-strong text-sm text-foreground/50`}>
+      <div className={`${box} flex items-center text-sm text-foreground/50`}>
         {side === 'previous' ? 'Start of the pattern' : 'That’s the last step'}
       </div>
     )
@@ -1767,15 +1820,13 @@ function StepPreview({
       type="button"
       onClick={onClick}
       aria-label={`${side === 'previous' ? 'Previous' : 'Next'}: ${step.sectionName}, ${stepLabel(step.instruction)}`}
-      className={`${box} border border-line bg-surface opacity-55 transition-opacity hover:opacity-90 focus:outline-none focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-terracotta`}
+      className={`${box} opacity-55 transition-opacity hover:opacity-100 focus:outline-none focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-terracotta`}
     >
       <span className="block truncate font-mono text-xs font-bold text-terracotta">
         {step.sectionName !== currentSection && `${step.sectionName} · `}
         {stepLabel(step.instruction)}
       </span>
-      <span className="mt-0.5 line-clamp-2 text-base leading-snug text-foreground [@media(max-height:760px)]:line-clamp-1">
-        {text}
-      </span>
+      <span className="mt-0.5 block truncate text-base leading-snug text-foreground">{text}</span>
     </button>
   )
 }

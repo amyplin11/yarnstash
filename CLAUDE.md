@@ -96,7 +96,7 @@ The yarn form's Yarn and Colorway fields (`YarnUsedFields`, on the shared `Combo
 
 A designer's name links to `/patterns/designer/[name]`, the user's patterns by that designer. Designers are free text on `patterns`, matched ignoring case, spacing and punctuation by `lib/patterns/designer.ts`.
 
-Step-by-step shows the current step between faded previews of its neighbours (`StepPreview`), with `StepProgress` down the left edge (a mark per step, widening toward the current one; a ribbon on the bookmarked one; hover names the step, click goes; on wide screens the bookmark buttons are pinned beside its top), and hides the floating feedback button, which would cover Previous.
+Step-by-step shows the current step between faded previews of its neighbours (`StepPreview`), which are plain text so the current step's card stands out. The card grows with its step: one too long for the screen scrolls together with the previews and fades out at the edges (`trackOverflow`). `StepProgress` runs down the left edge (a mark per step, widening toward the current one; a ribbon on the bookmarked one; hover names the step, click goes; on wide screens the bookmark buttons are pinned beside its top). It hides the floating feedback button, which would cover Previous.
 
 ### Context providers
 
