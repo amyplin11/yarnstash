@@ -144,6 +144,10 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
   const [currentStepIndex, setCurrentStepIndex] = useState(0)
   // "Tap a word" mode for placing the bookmark, on the overview or a step.
   const [placingBookmark, setPlacingBookmark] = useState(false)
+  // Where the bookmark just was, for a few seconds after removing it, for Undo.
+  const [removedBookmark, setRemovedBookmark] = useState<{ instructionId: string; offset: number } | null>(null)
+  // The removal being saved, so an Undo is saved after it and not before.
+  const bookmarkRemovalRef = useRef<Promise<void>>(Promise.resolve())
   const [bookmarkError, setBookmarkError] = useState<string | null>(null)
   const [flatSteps, setFlatSteps] = useState<FlatStep[]>([])
   const [selectedSize, setSelectedSize] = useState<string | null>(null)
@@ -431,6 +435,7 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
         placing={placingBookmark}
         bookmarkOffset={bookmarkOffset}
         onPlace={(offset) => placeBookmark(instrId, offset)}
+        onRemove={removeBookmark}
         highlights={highlights}
         triggers={triggers}
       />
@@ -479,6 +484,7 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
     const before = data?.wip ?? null
     setPlacingBookmark(false)
     setBookmarkError(null)
+    setRemovedBookmark(null)
     applyWip({
       ...(before ?? { id: '' }),
       bookmark_instruction_id: instructionId,
@@ -487,11 +493,14 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
       current_section_id: step?.sectionId ?? before?.current_section_id,
     })
     if (step) setCurrentStepIndex(step.globalIndex)
-    fetch(`/api/patterns/${id}/bookmark`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ instruction_id: instructionId, offset }),
-    })
+    bookmarkRemovalRef.current
+      .then(() =>
+        fetch(`/api/patterns/${id}/bookmark`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ instruction_id: instructionId, offset }),
+        })
+      )
       .then(async (res) => {
         if (!res.ok) throw new Error((await res.json().catch(() => null))?.error ?? 'Could not save the bookmark')
         const { wip } = await res.json()
@@ -508,15 +517,28 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
     setPlacingBookmark(false)
     setBookmarkError(null)
     if (before) applyWip({ ...before, bookmark_instruction_id: null, bookmark_offset: null })
-    fetch(`/api/patterns/${id}/bookmark`, { method: 'DELETE' })
+    if (before?.bookmark_instruction_id) {
+      setRemovedBookmark({
+        instructionId: before.bookmark_instruction_id,
+        offset: before.bookmark_offset ?? 0,
+      })
+    }
+    bookmarkRemovalRef.current = fetch(`/api/patterns/${id}/bookmark`, { method: 'DELETE' })
       .then((res) => {
         if (!res.ok) throw new Error('Could not remove the bookmark')
       })
       .catch((err) => {
+        setRemovedBookmark(null)
         applyWip(before)
         setBookmarkError(err instanceof Error ? err.message : 'Could not remove the bookmark')
       })
   }
+
+  useEffect(() => {
+    if (!removedBookmark) return
+    const timer = setTimeout(() => setRemovedBookmark(null), 8000)
+    return () => clearTimeout(timer)
+  }, [removedBookmark])
 
   // Bring the bookmarked word into view: in step-by-step, go to its step;
   // on the overview, open its section first.
@@ -545,11 +567,11 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
     return () => window.removeEventListener('keydown', onKey)
   }, [placingBookmark])
 
-  // Shown while placing the bookmark, and for a failed save. The overview
+  // Shown while placing the bookmark, after removing it, and for a failed save. The overview
   // floats it over the page; step-by-step gives it a row above the controls so
   // it never covers Previous and Next.
   const bookmarkBar = (position: string) =>
-    placingBookmark || bookmarkError ? (
+    placingBookmark || bookmarkError || removedBookmark ? (
       <div
         role="status"
         className={`flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl bg-ink px-5 py-3 text-sm text-parchment shadow-xl ${position}`}
@@ -569,6 +591,17 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
               className="rounded-full bg-parchment/15 px-3 py-1 font-medium hover:bg-parchment/25"
             >
               Cancel
+            </button>
+          </>
+        ) : removedBookmark && !bookmarkError ? (
+          <>
+            <span className="flex-1">Bookmark removed.</span>
+            <button
+              type="button"
+              onClick={() => placeBookmark(removedBookmark.instructionId, removedBookmark.offset)}
+              className="rounded-full bg-parchment/15 px-3 py-1 font-medium hover:bg-parchment/25"
+            >
+              Undo
             </button>
           </>
         ) : (
@@ -593,6 +626,7 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
       : 'Bookmark'
   const toggleBookmarkPlacing = () => {
     setBookmarkError(null)
+    setRemovedBookmark(null)
     setPlacingBookmark((v) => !v)
   }
 

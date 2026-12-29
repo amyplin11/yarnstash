@@ -11,7 +11,8 @@ export const BOOKMARK_ELEMENT_ID = 'pattern-bookmark'
  *
  * While `placing` is on, every word is a button: tapping one calls `onPlace`
  * with its position in the step's full text. The bookmarked word, wherever
- * `bookmarkOffset` falls (on it or inside it), gets a ribbon and a highlight.
+ * `bookmarkOffset` falls (on it or inside it), gets a ribbon and a highlight,
+ * and clicking it calls `onRemove`.
  * Otherwise it renders as plain text.
  *
  * Reminders show here too: `highlights` are spans of the step's text that are
@@ -23,6 +24,7 @@ export function BookmarkableText({
   placing,
   bookmarkOffset,
   onPlace,
+  onRemove,
   highlights = [],
   triggers = [],
 }: {
@@ -35,6 +37,7 @@ export function BookmarkableText({
   /** The bookmark's position in this step's text, or null if it isn't in this step. */
   bookmarkOffset: number | null
   onPlace: (offset: number) => void
+  onRemove: () => void
 }) {
   const inPiece =
     bookmarkOffset !== null &&
@@ -98,11 +101,21 @@ export function BookmarkableText({
             <mark
               key={i}
               id={BOOKMARK_ELEMENT_ID}
-              className={`scroll-mt-24 rounded-md bg-bookmark-soft px-1 py-0.5 font-medium text-bookmark-deep ${pick}`}
+              className="scroll-mt-24 bg-transparent text-inherit"
             >
-              <BookmarkIcon className="mr-1 inline-block h-[0.95em] w-[0.95em] -translate-y-px align-middle text-bookmark" />
-              <span className="sr-only">Bookmark: </span>
-              {t.text}
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  onRemove()
+                }}
+                title="Remove bookmark"
+                aria-label={`Bookmark at "${t.text}". Remove bookmark`}
+                className={`group/mark inline cursor-pointer rounded-md bg-bookmark-soft px-1 py-0.5 align-baseline font-medium text-bookmark-deep transition-colors hover:bg-clay-soft hover:text-clay focus:outline-none focus-visible:ring-2 focus-visible:ring-bookmark ${pick}`}
+              >
+                <BookmarkIcon className="mr-1 inline-block h-[0.95em] w-[0.95em] -translate-y-px align-middle text-bookmark group-hover/mark:text-clay" />
+                {t.text}
+              </button>
             </mark>
           )
         }
