@@ -10,6 +10,7 @@ const MAX_OFFSET = 100_000
  *
  * PUT `{ instruction_id, offset }` places it (moving any earlier one) and also
  * moves the saved place to that step, so Continue opens step-by-step there.
+ * With `keep_place: true` the saved place stays put, for undoing a removal.
  * DELETE removes it. Both answer `{ wip }`, the updated progress row.
  *
  * Stored on `user_pattern_progress`, which has no unique key on
@@ -27,7 +28,7 @@ export async function PUT(
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
-    let body: { instruction_id?: unknown; offset?: unknown }
+    let body: { instruction_id?: unknown; offset?: unknown; keep_place?: unknown }
     try {
       body = await request.json()
     } catch {
@@ -59,9 +60,13 @@ export async function PUT(
       bookmark_instruction_id: instructionId,
       bookmark_offset: offset,
       bookmark_set_at: now,
-      current_instruction_id: instructionId,
-      current_section_id: instruction.section_id,
-      last_worked_at: now,
+      ...(body.keep_place === true
+        ? {}
+        : {
+            current_instruction_id: instructionId,
+            current_section_id: instruction.section_id,
+            last_worked_at: now,
+          }),
     }
     return await writeProgress(supabase, userId, id, fields)
   } catch (error) {

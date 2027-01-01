@@ -478,8 +478,9 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
 
   // Place (or move) the bookmark on a word. Also moves your place to that
   // step, so Continue opens step-by-step there. Optimistic; rolled back if
-  // the save fails.
-  const placeBookmark = (instructionId: string, offset: number) => {
+  // the save fails. Undoing a removal puts only the bookmark back: your place
+  // may have been elsewhere all along.
+  const placeBookmark = (instructionId: string, offset: number, { keepPlace = false } = {}) => {
     const step = flatSteps.find((s) => s.instruction.id === instructionId)
     const before = data?.wip ?? null
     setPlacingBookmark(false)
@@ -489,16 +490,20 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
       ...(before ?? { id: '' }),
       bookmark_instruction_id: instructionId,
       bookmark_offset: offset,
-      current_instruction_id: instructionId,
-      current_section_id: step?.sectionId ?? before?.current_section_id,
+      ...(keepPlace
+        ? {}
+        : {
+            current_instruction_id: instructionId,
+            current_section_id: step?.sectionId ?? before?.current_section_id,
+          }),
     })
-    if (step) setCurrentStepIndex(step.globalIndex)
+    if (step && !keepPlace) setCurrentStepIndex(step.globalIndex)
     bookmarkRemovalRef.current
       .then(() =>
         fetch(`/api/patterns/${id}/bookmark`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ instruction_id: instructionId, offset }),
+          body: JSON.stringify({ instruction_id: instructionId, offset, keep_place: keepPlace }),
         })
       )
       .then(async (res) => {
@@ -598,7 +603,9 @@ function PatternDetailPageInner({ params }: { params: Promise<{ id: string }> })
             <span className="flex-1">Bookmark removed.</span>
             <button
               type="button"
-              onClick={() => placeBookmark(removedBookmark.instructionId, removedBookmark.offset)}
+              onClick={() =>
+                placeBookmark(removedBookmark.instructionId, removedBookmark.offset, { keepPlace: true })
+              }
               className="rounded-full bg-parchment/15 px-3 py-1 font-medium hover:bg-parchment/25"
             >
               Undo
