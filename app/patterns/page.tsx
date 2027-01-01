@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { useAuth } from '@/lib/auth/AuthContext'
 import { Card } from '@/app/components/ui/Card'
 import { Button } from '@/app/components/ui/Button'
+import { PlusIcon } from '@/app/components/ui/icons'
 import { useDialog } from '@/app/components/ui/DialogProvider'
 import { Pattern } from '@/lib/types/pattern'
 import { activeProjects, doneProjects, isActiveProject, isDoneProject } from '@/lib/patterns/progress'
@@ -119,7 +120,7 @@ export default function PatternsPage() {
           </div>
           <Link href="/patterns/upload">
             <Button variant="primary" size="lg">
-              <span className="mr-2">➕</span>
+              <PlusIcon className="h-5 w-5" />
               Upload Pattern
             </Button>
           </Link>
